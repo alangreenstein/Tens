@@ -21,7 +21,7 @@
       --rail-w: 290px;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html { font-size: clamp(13px, 1vw, 18px); }
+    html { font-size: clamp(14px, 1.1vw, 18px); }
     body {
       font-family: 'Inter', sans-serif;
       font-size: 1rem;
@@ -55,6 +55,7 @@
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
+      padding-top: env(safe-area-inset-top);
     }
     #lobby-screen {
       display: flex;
@@ -73,37 +74,16 @@
       width: 100%;
     }
 
-    #game-screen {
-      display: flex;
-      flex-direction: column;
+    .player-dock-area {
       width: 100%;
-      max-width: 1440px;
-      margin: 0 auto;
-      padding: 8px 10px calc(16px + env(safe-area-inset-bottom));
-      gap: 10px;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      flex: 1;
-      min-height: 0;
+      padding-bottom: calc(10px + env(safe-area-inset-bottom));
     }
+
     @media (min-width: 768px) {
-      #game-screen {
-        height: 100%;
-        justify-content: space-between;
-        padding: 6px 16px 12px;
-        gap: 8px;
-        overflow: hidden;
-      }
       #center-pile-zone {
         transform: scale(0.84);
         transform-origin: center center;
       }
-    }
-
-    .player-dock-area {
-      width: 100%;
-      flex-shrink: 0;
     }
 
     #pile-hover-popover {
@@ -166,9 +146,9 @@
 
     .playing-card {
       position: relative;
-      width: 56px;
-      height: 78px;
-      border-radius: 9px;
+      width: 68px;
+      height: 94px;
+      border-radius: 10px;
       background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
       box-shadow: 0 4px 10px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.9);
       border: 1.5px solid #cbd5e1;
@@ -177,7 +157,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 4px 5px;
+      padding: 5px 6px;
       flex-shrink: 0;
     }
     @media (min-width: 640px) {
@@ -187,13 +167,13 @@
       .playing-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.45); }
     }
     .playing-card.selected {
-      transform: translateY(-8px) scale(1.03);
+      transform: translateY(-10px) scale(1.03);
       border-color: #f59e0b;
       box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.85), 0 12px 22px rgba(0,0,0,0.55);
       z-index: 20;
     }
     .playing-card.locked-card {
-      transform: translateY(-10px) scale(1.04);
+      transform: translateY(-12px) scale(1.04);
       border-color: #38bdf8;
       box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.95), 0 12px 22px rgba(0,0,0,0.6);
       z-index: 25;
@@ -208,7 +188,7 @@
     .playing-card.card-back::after {
       content: '';
       position: absolute;
-      inset: 3px;
+      inset: 4px;
       border-radius: 6px;
       border: 1.5px dashed rgba(255,255,255,0.45);
       background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0, rgba(255,255,255,0.08) 4px, transparent 4px, transparent 8px);
@@ -221,21 +201,18 @@
       display: flex;
       gap: 8px;
       overflow-x: auto;
-      padding: 2px;
+      padding: 2px 2px 6px;
       width: 100%;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 5;
       scrollbar-width: none;
     }
     .mobile-opp-strip::-webkit-scrollbar { display: none; }
     @media (min-width: 768px) { .mobile-opp-strip { display: none; } }
     .mobile-opp-chip {
       flex: 0 0 auto;
-      min-width: 168px;
+      min-width: 148px;
       border-radius: 12px;
       padding: 6px 9px;
-      background: rgba(2, 44, 34, 0.9);
+      background: rgba(2, 44, 34, 0.85);
       border: 1px solid rgba(52, 211, 153, 0.35);
     }
     .mobile-opp-chip.active-turn { background: rgba(245, 158, 11, 0.22); border-color: #fbbf24; }
@@ -265,12 +242,9 @@
     .side-stack-card { border-radius: 11px; padding: 4px 7px; background: rgba(2, 44, 34, 0.78); border: 1px solid rgba(52, 211, 153, 0.35); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32); }
     .side-stack-card.active-turn { background: rgba(245, 158, 11, 0.2); border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.65), 0 6px 12px rgba(0, 0, 0, 0.4); }
 
-    .mini-stacks { display: flex; align-items: center; gap: 4px; margin-top: 3px; flex-wrap: nowrap; }
-    @media (min-width: 768px) { .mini-stacks { gap: var(--mini-gap); } }
-    .mini-stack-slot { position: relative; width: 34px; height: 39px; border-radius: 5px; border: 1px dashed rgba(52, 211, 153, 0.4); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-    @media (min-width: 768px) { .mini-stack-slot { width: var(--mini-slot-w); height: var(--mini-slot-h); border-radius: 6px; } }
-    .mini-card { position: relative; width: 32px; height: 37px; border-radius: 5px; background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%); border: 1.5px solid #cbd5e1; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38); display: flex; flex-direction: column; justify-content: space-between; padding: 2px; font-size: 11px; line-height: 1; font-weight: 900; }
-    @media (min-width: 768px) { .mini-card { width: var(--mini-card-w); height: var(--mini-card-h); border-radius: 6px; font-size: 13px; } }
+    .mini-stacks { display: flex; align-items: center; gap: var(--mini-gap); margin-top: 2px; flex-wrap: nowrap; }
+    .mini-stack-slot { position: relative; width: var(--mini-slot-w); height: var(--mini-slot-h); border-radius: 6px; border: 1px dashed rgba(52, 211, 153, 0.4); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .mini-card { position: relative; width: var(--mini-card-w); height: var(--mini-card-h); border-radius: 6px; background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%); border: 1.5px solid #cbd5e1; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38); display: flex; flex-direction: column; justify-content: space-between; padding: 2px 3px; font-size: 13px; line-height: 1; font-weight: 900; }
     .mini-card-rank { font-size: 1.05em; letter-spacing: -0.04em; }
     .mini-card-suit { font-size: 1.15em; font-weight: 900; line-height: 1; }
     .mini-card.ten-card { border-color: #f59e0b; background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); }
@@ -278,7 +252,7 @@
     .mini-card.card-back::after { content: ''; position: absolute; inset: 2px; border-radius: 4px; border: 1px dashed rgba(255, 255, 255, 0.5); }
     .mini-card-layer-back { position: absolute; top: 2px; left: 2px; opacity: 0.92; }
 
-    #center-pile-cards .playing-card { position: static; transform: none; opacity: 1; width: 60px; height: 86px; box-shadow: 0 8px 18px rgba(0,0,0,0.45); }
+    #center-pile-cards .playing-card { position: static; transform: none; opacity: 1; width: 68px; height: 98px; box-shadow: 0 8px 18px rgba(0,0,0,0.45); }
     @media (min-width: 640px) { #center-pile-cards .playing-card { width: 95px; height: 134px; } }
     #center-pile-cards .playing-card:hover { transform: none; }
 
@@ -301,40 +275,47 @@
 
   <div id="toast-container" class="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[94vw]"></div>
 
-  <header id="game-topbar" class="hidden shrink-0 w-full bg-emerald-950/95 backdrop-blur-md border-b border-emerald-700/50 px-2 py-1 sm:px-5 sm:py-2 flex flex-wrap items-center justify-between gap-1.5 z-30 shadow-lg">
-    <div class="flex items-center gap-1.5 sm:gap-3">
-      <span class="inline-flex items-center justify-center w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-amber-500 text-emerald-950 font-black text-xs shadow">10</span>
-      <button id="copy-room-btn" type="button" class="text-xs sm:text-base font-bold tracking-wider text-white hover:text-amber-300 transition px-1.5 py-0.5 rounded bg-emerald-900/70 border border-emerald-700/60">
-        <span id="topbar-room-code">SOLO</span>
-      </button>
+  <header id="game-topbar" class="hidden shrink-0 w-full bg-emerald-950/90 backdrop-blur-md border-b border-emerald-700/50 px-2.5 py-1.5 sm:px-5 sm:py-2 flex flex-wrap items-center gap-1.5 sm:gap-2 z-30 shadow-lg">
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <span class="inline-flex items-center justify-center w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500 text-emerald-950 font-black text-xs sm:text-sm shadow">10</span>
+        <div>
+          <div class="text-[10px] sm:text-xs text-emerald-300 font-medium leading-tight">Room</div>
+          <button id="copy-room-btn" type="button" class="text-xs sm:text-base font-bold tracking-wider text-white hover:text-amber-300 transition flex items-center gap-1 min-h-[28px]">
+            <span id="topbar-room-code">LOCAL</span>
+          </button>
+        </div>
+      </div>
+      <div class="h-5 w-px bg-emerald-700/60 hidden sm:block"></div>
       <div class="hidden sm:block">
         <div class="text-xs text-emerald-300 font-medium leading-tight">Round</div>
         <div id="topbar-round" class="text-sm sm:text-base font-bold text-white">1</div>
       </div>
-      <div class="bg-emerald-900/80 border border-emerald-700/60 rounded-lg px-2 py-0.5 flex items-center gap-1">
-        <span class="text-[11px] text-emerald-300 font-medium">Pile:</span>
-        <span id="topbar-pile-info" class="text-xs font-bold text-white">Empty</span>
-      </div>
     </div>
 
-    <div class="flex items-center gap-1 sm:gap-2 flex-wrap">
-      <div id="topbar-bot-speed-wrap" class="hidden items-center bg-emerald-900/80 border border-emerald-700/60 rounded-lg px-1.5 py-0.5">
-        <select id="topbar-bot-speed-select" class="bg-transparent text-xs font-bold text-amber-300 focus:outline-none cursor-pointer">
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <div class="bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-2 py-1 flex items-center gap-1">
+        <span class="text-[11px] sm:text-sm text-emerald-300 font-medium">Pile:</span>
+        <span id="topbar-pile-info" class="text-xs sm:text-base font-bold text-white">Empty</span>
+      </div>
+      <div id="topbar-bot-speed-wrap" class="hidden items-center gap-1 bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-2 py-1">
+        <span class="text-xs sm:text-sm text-emerald-300 font-medium hidden md:inline">Bot Speed:</span>
+        <select id="topbar-bot-speed-select" class="bg-transparent text-xs sm:text-sm font-bold text-amber-300 focus:outline-none cursor-pointer">
           <option class="bg-emerald-950 text-white" value="800">0.8s</option>
           <option class="bg-emerald-950 text-white" value="2000" selected>2.0s</option>
           <option class="bg-emerald-950 text-white" value="3000">3.0s</option>
           <option class="bg-emerald-950 text-white" value="4500">4.5s</option>
         </select>
       </div>
-      <button id="sound-toggle-btn" type="button" title="Toggle Sound" class="min-w-[32px] min-h-[32px] px-1.5 rounded-lg bg-emerald-900/80 border border-emerald-700/60 text-xs flex items-center justify-center"><span id="sound-icon">🔊</span></button>
-      <button id="scoreboard-btn" type="button" class="min-h-[32px] px-2 rounded-lg bg-emerald-800 border border-emerald-600/60 text-xs font-semibold text-white">Scores</button>
-      <button id="rules-btn" type="button" class="min-h-[32px] px-2 rounded-lg bg-emerald-900/80 border border-emerald-700/60 text-xs font-semibold text-emerald-100">Rules</button>
-      <button id="leave-btn" type="button" class="min-h-[32px] px-2 rounded-lg bg-rose-900/80 border border-rose-700/60 text-xs font-semibold text-rose-100">Leave</button>
+      <button id="sound-toggle-btn" type="button" title="Toggle Sound" class="min-w-[36px] min-h-[36px] px-2 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-100 text-sm transition flex items-center justify-center"><span id="sound-icon">🔊</span></button>
+      <button id="scoreboard-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-600/60 text-xs sm:text-sm font-semibold text-white transition">Scores</button>
+      <button id="rules-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-xs sm:text-sm font-semibold text-emerald-100 transition">Rules</button>
+      <button id="leave-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-700/60 text-xs sm:text-sm font-semibold text-rose-100 transition">Leave</button>
     </div>
 
-    <div id="topbar-turn-box" class="w-full sm:w-auto bg-emerald-900/95 border border-amber-400/80 rounded-lg px-2.5 py-0.5 sm:px-3 sm:py-1 flex items-center justify-between sm:justify-start gap-2">
-      <span class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-300 font-extrabold">Turn</span>
-      <div id="topbar-turn" class="text-xs sm:text-base font-black text-amber-300 truncate">—</div>
+    <div id="topbar-turn-box" class="w-full sm:w-auto sm:ml-auto bg-emerald-900/95 border-2 border-amber-400/80 rounded-xl sm:rounded-2xl px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg flex items-center justify-between sm:justify-start gap-2">
+      <span class="text-[11px] sm:text-sm uppercase tracking-wider text-amber-300 font-extrabold leading-none">Turn</span>
+      <div id="topbar-turn" class="text-sm sm:text-xl font-black text-amber-300 truncate max-w-[240px] sm:max-w-[280px] leading-tight">—</div>
     </div>
   </header>
 
@@ -470,14 +451,14 @@
       </div>
     </section>
 
-    <section id="game-screen" class="hidden">
-      <div id="mobile-opponents-strip" aria-label="Opponents" class="mobile-opp-strip"></div>
+    <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 pt-1.5 pb-1 gap-1.5 max-w-[1440px] mx-auto overflow-y-auto md:overflow-hidden">
+      <div id="mobile-opponents-strip" aria-label="Opponents" class="mobile-opp-strip shrink-0"></div>
 
-      <div class="flex items-start justify-between gap-2 sm:gap-3 w-full md:flex-1 md:min-h-0">
+      <div class="flex-1 min-h-0 flex items-start justify-between gap-2 sm:gap-3 w-full">
         <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail"></aside>
 
-        <div class="flex-1 min-w-0 flex flex-col items-center justify-center relative gap-2">
-          <div class="flex items-center justify-center gap-3 sm:gap-6 md:gap-8 w-full">
+        <div class="flex-1 min-w-0 h-full flex flex-col items-center justify-center relative gap-2">
+          <div class="flex items-center justify-center gap-2.5 sm:gap-6 md:gap-8 max-w-full flex-wrap sm:flex-nowrap">
             <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-950/35 text-center p-1.5">
               <span class="text-xs font-bold text-emerald-300">Decks</span>
               <span id="table-decks-count" class="text-xl font-black text-white">1</span>
@@ -485,9 +466,9 @@
             </div>
 
             <div class="relative shrink-0" id="center-pile-hover-anchor">
-              <div id="center-pile-zone" class="relative flex flex-col items-center justify-center w-32 h-36 sm:w-56 sm:h-64 rounded-2xl sm:rounded-3xl border-2 border-emerald-400/45 bg-emerald-950/50 shadow-2xl shrink-0 p-2 sm:p-3 cursor-pointer">
+              <div id="center-pile-zone" class="relative flex flex-col items-center justify-center w-36 h-44 sm:w-56 sm:h-64 rounded-2xl sm:rounded-3xl border-2 border-emerald-400/45 bg-emerald-950/50 shadow-2xl shrink-0 p-2.5 sm:p-3 cursor-pointer">
                 <div id="center-pile-cards" class="relative flex items-center justify-center flex-1"></div>
-                <div id="center-pile-badge" class="mt-1 px-2 py-0.5 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-[11px] sm:text-xl font-extrabold text-amber-300 whitespace-nowrap">0 cards • 0 pts</div>
+                <div id="center-pile-badge" class="mt-1 px-2.5 py-0.5 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-xs sm:text-xl font-extrabold text-amber-300 whitespace-nowrap">0 cards • 0 pts</div>
               </div>
               <div id="pile-hover-popover" class="hidden rounded-2xl bg-emerald-950/95 border border-amber-400/70 shadow-2xl backdrop-blur-md p-3 text-left">
                 <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
@@ -500,7 +481,7 @@
             </div>
 
             <div class="flex flex-col items-center shrink-0">
-              <div id="pile-value-counter" class="flex flex-col items-center justify-center w-24 sm:w-36 h-32 sm:h-40 rounded-2xl sm:rounded-3xl border-2 border-amber-400/65 bg-gradient-to-b from-emerald-900/95 to-emerald-950/95 px-2 py-2 sm:px-3 sm:py-3 text-center shadow-2xl">
+              <div id="pile-value-counter" class="flex flex-col items-center justify-center w-24 sm:w-36 h-32 sm:h-40 rounded-2xl sm:rounded-3xl border-2 border-amber-400/65 bg-gradient-to-b from-emerald-900/95 to-emerald-950/95 px-2 py-2 sm:px-3 sm:py-3 text-center shadow-2xl transition-all duration-300">
                 <span class="text-[10px] sm:text-xs uppercase tracking-wider font-extrabold text-amber-300 leading-tight">Same Card</span>
                 <span class="text-[9px] sm:text-[11px] uppercase tracking-widest text-emerald-300/70 font-semibold mb-0.5">Played</span>
                 <div id="pile-value-rank-badge" class="w-10 h-10 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl bg-amber-500/15 border-2 border-amber-400/80 flex items-center justify-center shadow-inner my-0.5">
@@ -522,7 +503,7 @@
             <span id="locked-card-banner-text">Play the locked stack card.</span>
           </div>
 
-          <div id="play-history-panel" class="w-full max-w-3xl rounded-2xl bg-emerald-950/90 border border-emerald-700/60 px-3 py-2 shadow-lg flex flex-col gap-1">
+          <div id="play-history-panel" class="w-full max-w-3xl rounded-2xl bg-emerald-950/85 border border-emerald-700/60 px-3 py-1.5 sm:px-4 sm:py-2 shadow-lg flex flex-col gap-1">
             <div class="flex items-start gap-2 text-xs sm:text-sm">
               <span class="uppercase tracking-wider font-extrabold text-amber-300 shrink-0">Latest:</span>
               <span id="latest-play-msg" class="font-semibold text-white break-words">Waiting for move...</span>
@@ -544,7 +525,7 @@
         <aside id="right-stacks-rail" aria-label="Right opponent stacks" class="side-stack-rail"></aside>
       </div>
 
-      <div class="player-dock-area bg-emerald-950/70 border border-emerald-700/50 rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
+      <div class="player-dock-area shrink-0 bg-emerald-950/65 border border-emerald-700/50 rounded-2xl sm:rounded-3xl p-2.5 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-1.5">
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <span id="my-player-name" class="text-xs sm:text-base font-bold text-white flex items-center gap-1.5 flex-wrap">You</span>
@@ -558,7 +539,7 @@
           <div class="text-[10px] sm:text-xs uppercase tracking-wider font-semibold text-emerald-300/85 mb-1 text-center">Blue = must play • Yellow = optional de-select</div>
           <div class="flex items-center justify-center gap-2 sm:gap-4 flex-wrap w-full">
             <div id="my-stacks-area" class="flex items-center justify-center gap-1.5 sm:gap-4 flex-wrap"></div>
-            <button id="play-selected-btn" type="button" class="min-h-[42px] px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 text-xs sm:text-base font-bold shadow-lg disabled:opacity-40 flex items-center gap-2 shrink-0" disabled>
+            <button id="play-selected-btn" type="button" class="min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 text-xs sm:text-base font-bold shadow-lg disabled:opacity-40 flex items-center gap-2 shrink-0" disabled>
               <span>Play Selected</span>
               <span id="play-preview-badge" class="hidden px-2 py-0.5 rounded-md bg-emerald-950/20 text-xs font-extrabold"></span>
             </button>
@@ -591,7 +572,7 @@
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.3012.01</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.3012.02</div>
         </div>
         <button id="close-rules-btn" type="button" class="w-10 h-10 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
       </div>
@@ -654,7 +635,6 @@
     const MAX_PREVIOUS_PLAYS = 10;
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
     let stackErrorTimer = null;
-    let lastBeepedActionKey = null;
 
     function setNameError(show) {
       const input = document.getElementById('player-name-input');
@@ -787,34 +767,11 @@
         }
         const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
         osc.connect(gain); gain.connect(audioCtx.destination);
-        if (type === 'opponentBeep') {
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(880, now);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.exponentialRampToValueAtTime(0.14, now + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
-          osc.start(now); osc.stop(now + 0.15);
-        }
-        else if (type === 'card') { osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08); gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.1); }
+        if (type === 'card') { osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08); gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.1); }
         else if (type === 'void') { osc.type = 'sine'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.18); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25); osc.start(now); osc.stop(now + 0.26); }
         else if (type === 'pickup') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.16); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18); osc.start(now); osc.stop(now + 0.2); }
         else if (type === 'turnEnd') { osc.type = 'sine'; osc.frequency.setValueAtTime(660, now + 0.06); osc.frequency.exponentialRampToValueAtTime(495, now + 0.17); gain.gain.setValueAtTime(0.001, now + 0.06); gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18); osc.start(now + 0.06); osc.stop(now + 0.19); }
       } catch (_) {}
-    }
-
-    function maybeBeepForOpponentState(state) {
-      if (!state || !soundEnabled) return;
-      const history = getPlayHistoryList(state);
-      const latest = history[0];
-      if (!latest) return;
-      const key = `${state.round}:${history.length}:${latest}`;
-      if (key === lastBeepedActionKey) return;
-      lastBeepedActionKey = key;
-      const me = getMyPlayer();
-      if (!me?.name) return;
-      if (!latest.startsWith(`${me.name} `)) {
-        playSound('opponentBeep');
-      }
     }
 
     const SUITS = ['♠', '♥', '♦', '♣'];
@@ -971,7 +928,7 @@
     }
 
     function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length, starterPlayerId = null) {
-      flipHoldSince = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear(); lastBeepedActionKey = null;
+      flipHoldSince = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
       const deck = createShuffledDeck(numDecks); let idx = 0;
       const players = existingPlayers.map(p => {
@@ -1043,10 +1000,6 @@
         } else if (!goAgain) { state.turnIndex = (state.turnIndex + 1) % state.players.length; activeSelectionRank = null; }
         else activeSelectionRank = null;
 
-        const hist = getPlayHistoryList(state);
-        if (hist[0]) lastBeepedActionKey = `${state.round}:${hist.length}:${hist[0]}`;
-        if (player.isBot || player.id !== myId) playSound('opponentBeep');
-
         selectedCards = []; lockedSelection = null; clearStackError(); botRetryKey = null; botRetryCount = 0;
         await commitGameState(state); playSound('turnEnd');
         if (voided || pickedUp) showToast(state.lastAction, voided ? 'amber' : 'rose');
@@ -1093,7 +1046,7 @@
       const el = document.createElement('div');
       const isRed = card.suit === '♥' || card.suit === '♦';
       el.className = `playing-card ${isRed ? 'card-suit-red' : 'card-suit-black'} ${card.rank === '10' ? 'ten-card' : ''} ${opts.locked ? 'locked-card' : (opts.selected ? 'selected' : '')} ${opts.disabled ? 'disabled-card' : ''}`;
-      el.innerHTML = `<div class="flex flex-col leading-none"><span class="text-xs sm:text-base font-black">${card.rank}</span><span class="text-[10px] sm:text-sm">${card.suit}</span></div><div class="absolute inset-0 flex items-center justify-center text-lg sm:text-3xl opacity-85 pointer-events-none">${card.suit}</div><div class="flex flex-col leading-none items-end rotate-180"><span class="text-xs sm:text-base font-black">${card.rank}</span><span class="text-[10px] sm:text-sm">${card.suit}</span></div>`;
+      el.innerHTML = `<div class="flex flex-col leading-none"><span class="text-xs sm:text-base font-black">${card.rank}</span><span class="text-[11px] sm:text-sm">${card.suit}</span></div><div class="absolute inset-0 flex items-center justify-center text-xl sm:text-3xl opacity-85 pointer-events-none">${card.suit}</div><div class="flex flex-col leading-none items-end rotate-180"><span class="text-xs sm:text-base font-black">${card.rank}</span><span class="text-[11px] sm:text-sm">${card.suit}</span></div>`;
       if (opts.locked) el.insertAdjacentHTML('beforeend', '<span class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 text-xs font-black flex items-center justify-center shadow pointer-events-none">🔒</span>');
       if (opts.onClick) el.addEventListener('click', opts.onClick);
       return el;
@@ -1101,7 +1054,7 @@
     function createCardBackEl(opts = {}) {
       const el = document.createElement('div');
       el.className = `playing-card card-back ${opts.locked ? 'locked-card' : ''} ${opts.disabled ? 'disabled-card' : ''}`;
-      if (opts.label) el.insertAdjacentHTML('beforeend', `<span class="absolute inset-0 flex items-center justify-center text-[10px] sm:text-xs font-black uppercase tracking-wider text-amber-300 z-10">${opts.label}</span>`);
+      if (opts.label) el.insertAdjacentHTML('beforeend', `<span class="absolute inset-0 flex items-center justify-center text-xs font-black uppercase tracking-wider text-amber-300 z-10">${opts.label}</span>`);
       if (opts.locked) el.insertAdjacentHTML('beforeend', '<span class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 text-xs font-black flex items-center justify-center shadow z-20 pointer-events-none">🔒</span>');
       if (opts.onClick) el.addEventListener('click', opts.onClick);
       return el;
@@ -1133,8 +1086,8 @@
     }
     function createMobileOppChip(p, active, holding) {
       const chip = document.createElement('div'); chip.className = `mobile-opp-chip ${active ? 'active-turn' : ''}`;
-      chip.innerHTML = `<div class="flex items-center justify-between gap-1"><span class="text-xs font-bold text-white truncate">${p.isBot ? '🤖 ' : ''}${p.name}</span>${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[9px] font-black uppercase shrink-0">Turn</span>' : ''}</div><div class="text-[10px] text-emerald-200 mt-0.5">${totalPlayerCards(p)} cards • ${p.score || 0} pts${holding ? ' • Flip' : ''}</div>`;
-      chip.appendChild(createMiniStacksEl(p.stacks));
+      const openStacks = (p.stacks || []).filter(s => s?.top || s?.bottom).length;
+      chip.innerHTML = `<div class="flex items-center justify-between gap-1"><span class="text-xs font-bold text-white truncate">${p.isBot ? '🤖 ' : ''}${p.name}</span>${active ? '<span class="px-1 py-0.2 rounded bg-amber-400 text-emerald-950 text-[9px] font-black uppercase">Turn</span>' : ''}</div><div class="text-[10px] text-emerald-200 mt-0.5">${totalPlayerCards(p)} cards • ${p.score || 0} pts • ${openStacks} stacks${holding ? ' • Flip' : ''}</div>`;
       return chip;
     }
     const isLockedCard = (s, id, i = null) => Boolean(lockedSelection && lockedSelection.source === s && lockedSelection.cardId === id && (lockedSelection.stackIndex ?? null) === (i ?? null));
@@ -1171,7 +1124,7 @@
       document.getElementById('topbar-round').textContent = gameState.round;
       const turnEl = document.getElementById('topbar-turn');
       turnEl.textContent = isMyTurn ? 'YOUR TURN' : (turnPlayer?.name || '—');
-      turnEl.className = isMyTurn ? 'text-xs sm:text-base font-black text-emerald-950 bg-amber-400 px-2 py-0.5 rounded truncate max-w-[200px] sm:max-w-[280px]' : 'text-xs sm:text-base font-black text-amber-300 truncate max-w-[200px] sm:max-w-[280px]';
+      turnEl.className = isMyTurn ? 'text-sm sm:text-xl font-black text-emerald-950 bg-amber-400 px-2.5 py-0.5 rounded-lg truncate max-w-[200px] sm:max-w-[280px] shadow' : 'text-sm sm:text-xl font-black text-amber-300 truncate max-w-[200px] sm:max-w-[280px]';
       const botWrap = document.getElementById('topbar-bot-speed-wrap');
       botWrap.classList.toggle('hidden', mode !== 'solo'); botWrap.classList.toggle('flex', mode === 'solo');
       const topCard = gameState.pile.length ? gameState.pile[gameState.pile.length - 1] : null;
@@ -1225,7 +1178,7 @@
 
       const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
       me.stacks.forEach((st, idx) => {
-        const slot = document.createElement('div'); slot.className = 'relative w-[60px] sm:w-[98px] h-[82px] sm:h-[126px] rounded-xl border-2 border-dashed border-emerald-600/40 flex items-center justify-center';
+        const slot = document.createElement('div'); slot.className = 'relative w-[72px] sm:w-[98px] h-[98px] sm:h-[126px] rounded-xl border-2 border-dashed border-emerald-600/40 flex items-center justify-center';
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
           const locked = isLockedCard('stackTop', st.top.id, idx), allowed = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
@@ -1344,7 +1297,7 @@
 
     document.getElementById('start-solo-btn').addEventListener('click', () => {
       const name = requirePlayerName(); if (!name) return;
-      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear(); lastBeepedActionKey = null;
+      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
@@ -1362,9 +1315,9 @@
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10), code = generateRoomCode();
         const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [] };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
-        mode = 'online'; myId = user.uid; roomCode = code; lastBeepedActionKey = null;
+        mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
-        roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => { if (snap.exists()) { gameState = snap.data(); renderAll(); maybeBeepForOpponentState(gameState); } });
+        roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => { if (snap.exists()) { gameState = snap.data(); renderAll(); } });
         showToast(`Room ${code} created!`, 'amber');
       } catch (err) { showToast(err?.message || 'Create room failed', 'rose'); }
       finally { createBtn.disabled = false; createBtn.textContent = prev; }
@@ -1380,9 +1333,9 @@
         if (!snap.exists()) { showToast('Room not found', 'rose'); return; }
         const data = snap.data();
         if (!data.players.some(p => p.id === user.uid)) { data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }); await fsMod.updateDoc(ref, { players: data.players }); }
-        mode = 'online'; myId = user.uid; roomCode = code; lastBeepedActionKey = null;
+        mode = 'online'; myId = user.uid; roomCode = code;
         if (roomUnsub) roomUnsub();
-        roomUnsub = fsMod.onSnapshot(ref, (s) => { if (s.exists()) { gameState = s.data(); renderAll(); maybeBeepForOpponentState(gameState); } });
+        roomUnsub = fsMod.onSnapshot(ref, (s) => { if (s.exists()) { gameState = s.data(); renderAll(); } });
       } catch (err) { showToast(err?.message || 'Join failed', 'rose'); }
     });
 
@@ -1395,14 +1348,14 @@
     document.getElementById('start-online-game-btn').addEventListener('click', () => { if (gameState && gameState.players.length >= (gameState.maxPlayers || 2)) commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers)); });
     document.getElementById('next-round-btn').addEventListener('click', async () => {
       if (!gameState) return;
-      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear(); lastBeepedActionKey = null;
+      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       const isReset = gameState.status === 'gameover';
       await commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers, isReset ? null : (gameState.roundSummary?.winnerId || null)));
       if (mode === 'solo') armBotWatchdog(); scheduleBotIfNeeded();
     });
     const leaveLobby = () => {
-      clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear(); lastBeepedActionKey = null;
+      clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       if (roomUnsub) { roomUnsub(); roomUnsub = null; }
       gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       hidePilePopover(); hidePlayHistoryPopover(); setNameError(false);
