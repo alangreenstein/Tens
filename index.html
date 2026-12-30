@@ -1,0 +1,2131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tens Card Game — Multiplayer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --felt-dark: #064e3b;
+      --felt-mid: #047857;
+      --felt-bright: #059669;
+      --mini-card-w: 44.32px;
+      --mini-card-h: 51.02px;
+      --mini-slot-w: 46.33px;
+      --mini-slot-h: 52.62px;
+      --mini-gap: 5.04px;
+      --rail-w: 290px;
+    }
+    * { box-sizing: border-box; }
+    html { font-size: 18px; }
+    body {
+      font-family: 'Inter', sans-serif;
+      font-size: 1rem;
+      background: radial-gradient(circle at 50% 40%, #0d6e52 0%, #064e3b 55%, #022c22 100%);
+      color: #f8fafc;
+      height: 100dvh;
+      margin: 0;
+      overflow: hidden;
+      user-select: none;
+    }
+    .felt-surface {
+      background-color: #065f46;
+      background-image:
+        radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.28) 0%, rgba(4, 120, 87, 0.1) 45%, rgba(2, 44, 34, 0.72) 100%),
+        repeating-radial-gradient(circle at 0 0, rgba(255,255,255,0.015) 0, rgba(255,255,255,0.015) 2px, transparent 2px, transparent 6px);
+    }
+    .font-display { font-family: 'Playfair Display', serif; }
+    .hidden { display: none !important; }
+
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    #lobby-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      max-width: 1040px;
+      padding: 24px 16px;
+    }
+    #lobby-screen > .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      width: 100%;
+    }
+
+    /* Larger dock with bottom margin inside #game-screen */
+    .player-dock-area {
+      transform: scale(0.92);
+      transform-origin: center bottom;
+      width: 108.6957%;
+      margin-left: -4.3478%;
+      margin-bottom: 4px;
+    }
+
+    /* Center pile scaled based on current reduction */
+    #center-pile-zone {
+      transform: scale(0.8044);
+      transform-origin: center center;
+    }
+
+    /* Pile hover pop-up window */
+    #pile-hover-popover {
+      position: absolute;
+      left: calc(100% + 12px);
+      top: 50%;
+      transform: translateY(-50%);
+      width: 248px;
+      max-height: 290px;
+      z-index: 45;
+      pointer-events: auto;
+    }
+
+    /* Last-2-plays hover pop-up window */
+    #play-history-popover {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      width: 340px;
+      max-width: 85vw;
+      z-index: 46;
+      pointer-events: auto;
+    }
+    .pile-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 7px;
+      border-radius: 7px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.1;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+    }
+    .pile-chip.ten-chip {
+      background: #fef3c7;
+      border-color: #f59e0b;
+    }
+    .pile-chip.mystery-chip {
+      background: #1e3a8a;
+      border-color: #93c5fd;
+      color: #fde68a;
+    }
+
+    .playing-card {
+      position: relative;
+      width: 78px;
+      height: 104px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.9);
+      border: 1.5px solid #cbd5e1;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 7px;
+      flex-shrink: 0;
+    }
+    @media (min-width: 640px) {
+      .playing-card { width: 94px; height: 122px; padding: 7px 9px; }
+    }
+    .playing-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.45); }
+    .playing-card.selected {
+      transform: translateY(-10px) scale(1.03);
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.85), 0 12px 22px rgba(0,0,0,0.55);
+      z-index: 20;
+    }
+    .playing-card.locked-card {
+      transform: translateY(-12px) scale(1.04);
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.95), 0 12px 22px rgba(0,0,0,0.6);
+      z-index: 25;
+    }
+    .playing-card.disabled-card { cursor: not-allowed; opacity: 0.78; }
+    .playing-card.disabled-card:hover { transform: none; }
+    .playing-card.card-back {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 50%, #1e40af 100%);
+      border: 2px solid #e2e8f0;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    }
+    .playing-card.card-back::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 6px;
+      border: 1.5px dashed rgba(255,255,255,0.45);
+      background-image: repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0, rgba(255,255,255,0.08) 4px, transparent 4px, transparent 8px);
+    }
+    .playing-card.ten-card { border-color: #f59e0b; background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); }
+    .card-suit-red { color: #dc2626; }
+    .card-suit-black { color: #0f172a; }
+
+    .side-stack-rail {
+      display: none;
+    }
+    @media (min-width: 768px) {
+      .side-stack-rail {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        align-self: flex-start;
+        gap: 3px;
+        width: calc(var(--rail-w) + 12px);
+        max-height: 100%;
+        overflow-y: auto;
+        padding: 0 4px 2px 2px;
+        flex-shrink: 0;
+        scrollbar-width: thick;
+        scrollbar-color: rgba(251, 191, 36, 0.85) rgba(2, 44, 34, 0.75);
+      }
+      .side-stack-rail::-webkit-scrollbar {
+        width: 14px;
+      }
+      .side-stack-rail::-webkit-scrollbar-track {
+        background: rgba(2, 44, 34, 0.75);
+        border: 1px solid rgba(52, 211, 153, 0.3);
+        border-radius: 999px;
+      }
+      .side-stack-rail::-webkit-scrollbar-thumb {
+        background: linear-gradient(180deg, rgba(245, 158, 11, 0.9), rgba(251, 191, 36, 0.98));
+        border: 2px solid rgba(2, 44, 34, 0.8);
+        border-radius: 999px;
+      }
+      .side-stack-rail::-webkit-scrollbar-thumb:hover {
+        background: rgba(253, 224, 71, 1);
+      }
+    }
+    #game-screen[data-opp-count="9"] {
+      --mini-card-w: 38.27px;
+      --mini-card-h: 43.05px;
+      --mini-slot-w: 40.28px;
+      --mini-slot-h: 44.66px;
+      --mini-gap: 4.02px;
+      --rail-w: 257px;
+    }
+    #game-screen[data-opp-count="7"],
+    #game-screen[data-opp-count="8"] {
+      --mini-card-w: 41.29px;
+      --mini-card-h: 40px;
+      --mini-slot-w: 43.31px;
+      --mini-slot-h: 41.5px;
+      --mini-gap: 4.02px;
+      --rail-w: 271px;
+    }
+    .side-stack-card {
+      border-radius: 11px;
+      padding: 4px 7px;
+      background: rgba(2, 44, 34, 0.78);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32);
+    }
+    #game-screen[data-opp-count="7"] .side-stack-card,
+    #game-screen[data-opp-count="8"] .side-stack-card {
+      padding: 2px 6px;
+    }
+    #game-screen[data-opp-count="9"] .side-stack-card {
+      border-radius: 10px;
+      padding: 3px 6px;
+    }
+    .side-stack-card.active-turn {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: #fbbf24;
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.65), 0 6px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .mini-stacks {
+      display: flex;
+      align-items: center;
+      gap: var(--mini-gap);
+      margin-top: 2px;
+      flex-wrap: nowrap;
+    }
+    #game-screen[data-opp-count="7"] .mini-stacks,
+    #game-screen[data-opp-count="8"] .mini-stacks {
+      margin-top: 1px;
+    }
+    .mini-stack-slot {
+      position: relative;
+      width: var(--mini-slot-w);
+      height: var(--mini-slot-h);
+      border-radius: 6px;
+      border: 1px dashed rgba(52, 211, 153, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .mini-card {
+      position: relative;
+      width: var(--mini-card-w);
+      height: var(--mini-card-h);
+      border-radius: 6px;
+      background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2px 3px;
+      font-size: 13px;
+      line-height: 1;
+      font-weight: 900;
+    }
+    .mini-card-rank {
+      font-size: 1.05em;
+      letter-spacing: -0.04em;
+    }
+    .mini-card-suit {
+      font-size: 1.15em;
+      font-weight: 900;
+      line-height: 1;
+    }
+    #game-screen[data-opp-count="9"] .mini-card {
+      font-size: 11.5px;
+      padding: 2px;
+    }
+    .mini-card.ten-card {
+      border-color: #f59e0b;
+      background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%);
+    }
+    .mini-card.card-back {
+      background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+      border-color: #e2e8f0;
+    }
+    .mini-card.card-back::after {
+      content: '';
+      position: absolute;
+      inset: 2px;
+      border-radius: 4px;
+      border: 1px dashed rgba(255, 255, 255, 0.5);
+    }
+    .mini-card-layer-back {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      opacity: 0.92;
+    }
+
+    #center-pile-cards .playing-card {
+      position: static;
+      transform: none;
+      opacity: 1;
+      width: 78px;
+      height: 112px;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.45);
+    }
+    @media (min-width: 640px) {
+      #center-pile-cards .playing-card { width: 95px; height: 134px; }
+    }
+    #center-pile-cards .playing-card:hover { transform: none; }
+
+    @keyframes toastSlide {
+      0% { transform: translate(-50%, -18px); opacity: 0; }
+      12% { transform: translate(-50%, 0); opacity: 1; }
+      88% { transform: translate(-50%, 0); opacity: 1; }
+      100% { transform: translate(-50%, -12px); opacity: 0; }
+    }
+    .animate-toast { animation: toastSlide 3s ease-in-out forwards; }
+
+    .scrollbar-thin::-webkit-scrollbar { height: 7px; width: 7px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 999px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.25); border-radius: 999px; }
+
+    .round-complete-scroll {
+      scrollbar-width: thick;
+      scrollbar-color: rgba(251, 191, 36, 0.85) rgba(2, 44, 34, 0.75);
+    }
+    .round-complete-scroll::-webkit-scrollbar {
+      width: 16px;
+    }
+    .round-complete-scroll::-webkit-scrollbar-track {
+      background: rgba(2, 44, 34, 0.75);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: 999px;
+    }
+    .round-complete-scroll::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.9), rgba(251, 191, 36, 0.98));
+      border: 3px solid rgba(2, 44, 34, 0.8);
+      border-radius: 999px;
+    }
+    .round-complete-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(253, 224, 71, 1);
+    }
+
+    #play-history-popover-list {
+      scrollbar-width: thick;
+      scrollbar-color: rgba(251, 191, 36, 0.72) rgba(2, 44, 34, 0.65);
+    }
+    #play-history-popover-list::-webkit-scrollbar { width: 16px; }
+    #play-history-popover-list::-webkit-scrollbar-track {
+      background: rgba(2, 44, 34, 0.65);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 999px;
+    }
+    #play-history-popover-list::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.85), rgba(251, 191, 36, 0.95));
+      border: 2px solid rgba(2, 44, 34, 0.75);
+      border-radius: 999px;
+    }
+    #play-history-popover-list::-webkit-scrollbar-thumb:hover {
+      background: rgba(253, 224, 71, 1);
+    }
+
+    #my-hand-area {
+      scrollbar-width: thick;
+      scrollbar-color: rgba(251, 191, 36, 0.72) rgba(2, 44, 34, 0.65);
+    }
+    #my-hand-area::-webkit-scrollbar { height: 16px; }
+    #my-hand-area::-webkit-scrollbar-track {
+      background: rgba(2, 44, 34, 0.65);
+      border: 1px solid rgba(52, 211, 153, 0.25);
+      border-radius: 999px;
+    }
+    #my-hand-area::-webkit-scrollbar-thumb {
+      background: linear-gradient(90deg, rgba(245, 158, 11, 0.85), rgba(251, 191, 36, 0.95));
+      border: 2px solid rgba(2, 44, 34, 0.75);
+      border-radius: 999px;
+    }
+    #my-hand-area::-webkit-scrollbar-thumb:hover {
+      background: rgba(253, 224, 71, 1);
+    }
+  </style>
+</head>
+<body class="felt-surface flex flex-col">
+
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 max-w-[92vw]"></div>
+
+  <header id="game-topbar" class="hidden shrink-0 w-full bg-emerald-950/85 backdrop-blur-md border-b border-emerald-700/50 px-3 py-2 sm:px-5 flex flex-wrap items-center gap-2 z-30 shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500 text-emerald-950 font-black text-sm shadow">10</span>
+        <div>
+          <div class="text-xs text-emerald-300 font-medium leading-tight">Room Code</div>
+          <button id="copy-room-btn" type="button" class="text-sm sm:text-base font-bold tracking-wider text-white hover:text-amber-300 transition flex items-center gap-1">
+            <span id="topbar-room-code">LOCAL</span>
+          </button>
+        </div>
+      </div>
+      <div class="h-6 w-px bg-emerald-700/60 hidden sm:block"></div>
+      <div class="hidden sm:block">
+        <div class="text-xs text-emerald-300 font-medium leading-tight">Round</div>
+        <div id="topbar-round" class="text-sm sm:text-base font-bold text-white">1</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <div class="bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-3 py-1 flex items-center gap-1.5">
+        <span class="text-xs sm:text-sm text-emerald-300 font-medium">Pile:</span>
+        <span id="topbar-pile-info" class="text-sm sm:text-base font-bold text-white">Empty</span>
+      </div>
+      <div id="topbar-bot-speed-wrap" class="hidden items-center gap-1.5 bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-3 py-1">
+        <span class="text-xs sm:text-sm text-emerald-300 font-medium hidden sm:inline">Bot Speed:</span>
+        <select id="topbar-bot-speed-select" class="bg-transparent text-xs sm:text-sm font-bold text-amber-300 focus:outline-none cursor-pointer">
+          <option class="bg-emerald-950 text-white" value="800">Fast (0.8s)</option>
+          <option class="bg-emerald-950 text-white" value="2000" selected>Normal (2.0s)</option>
+          <option class="bg-emerald-950 text-white" value="3000">Slow (3.0s)</option>
+          <option class="bg-emerald-950 text-white" value="4500">Very Slow (4.5s)</option>
+        </select>
+      </div>
+      <button id="sound-toggle-btn" type="button" title="Toggle Sound" class="p-1.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-100 text-base transition"><span id="sound-icon">🔊</span></button>
+      <button id="scoreboard-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-600/60 text-xs sm:text-sm font-semibold text-white transition">Scores</button>
+      <button id="rules-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-xs sm:text-sm font-semibold text-emerald-100 transition">Rules</button>
+      <button id="leave-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-700/60 text-xs sm:text-sm font-semibold text-rose-100 transition">Leave</button>
+    </div>
+
+    <div id="topbar-turn-box" class="ml-auto bg-emerald-900/95 border-2 border-amber-400/80 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2.5">
+      <span class="text-xs sm:text-sm uppercase tracking-wider text-amber-300 font-extrabold leading-none">Turn</span>
+      <div id="topbar-turn" class="text-base sm:text-xl font-black text-amber-300 truncate max-w-[190px] sm:max-w-[280px] leading-tight">—</div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col items-center justify-center w-full min-h-0 relative">
+    <section id="lobby-screen" class="w-full max-w-4xl px-4 py-6 flex flex-col items-center gap-5">
+      <div class="text-center space-y-1.5">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-900/80 border border-emerald-600/50 text-amber-300 text-xs sm:text-sm font-semibold tracking-wide uppercase">
+          Classic Card Table • 2–10 Players
+        </div>
+        <h1 class="font-display text-4xl sm:text-6xl font-extrabold text-white tracking-tight drop-shadow-lg">
+          Tens <span class="text-amber-400">Card Game</span>
+        </h1>
+        <p class="text-emerald-200 text-sm sm:text-base max-w-xl mx-auto">
+          Shed your hand and mystery stacks, void the pile with 10s or four-of-a-kind, and keep the lowest score under 250 points.
+        </p>
+      </div>
+
+      <div class="w-full max-w-2xl bg-emerald-950/75 border border-emerald-700/60 rounded-2xl p-4 shadow-xl backdrop-blur-md flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+        <div class="flex-1 min-w-0">
+          <label for="player-name-input" class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">
+            Your Display Name <span class="text-rose-400">*</span>
+          </label>
+          <input id="player-name-input" type="text" maxlength="16" required aria-required="true" placeholder="Required — enter your name..."
+            class="w-full min-w-0 px-4 py-2 rounded-xl bg-emerald-900/70 border border-emerald-600/60 text-white text-base placeholder-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold" />
+          <p id="player-name-error" class="hidden mt-1 text-xs sm:text-sm font-semibold text-rose-300">Please enter a display name before starting or joining.</p>
+        </div>
+        <div class="shrink-0">
+          <span class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">Sound Effects</span>
+          <div role="group" aria-label="Sound Effects" class="flex items-center rounded-xl bg-emerald-900/80 border border-emerald-600/60 p-1 gap-1 w-fit overflow-hidden">
+            <button id="lobby-sound-on-btn" type="button" aria-pressed="true"
+              class="py-1.5 px-3 rounded-lg text-xs sm:text-sm font-bold bg-amber-400 text-emerald-950 shadow transition flex items-center justify-center gap-1 whitespace-nowrap">
+              <span>🔊</span><span>Sound</span>
+            </button>
+            <button id="lobby-sound-off-btn" type="button" aria-pressed="false"
+              class="py-1.5 px-3 rounded-lg text-xs sm:text-sm font-bold text-emerald-200 hover:text-white transition flex items-center justify-center gap-1 whitespace-nowrap">
+              <span>🔇</span><span>No Sound</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+        <div class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 hover:border-amber-400/60 transition">
+          <div>
+            <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center text-2xl mb-3">🤖</div>
+            <h2 class="text-xl font-bold text-white">Play vs AI Bots</h2>
+            <p class="text-sm text-emerald-200/80 mt-1">Jump right into a local match against smart AI opponents.</p>
+            <div class="mt-4">
+              <label class="block text-xs sm:text-sm font-semibold text-emerald-300 mb-1">Number of Bots</label>
+              <select id="bot-count-select" class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white text-sm sm:text-base font-semibold">
+                <option value="1" selected>1 Bot (2 Players • 1 Deck)</option>
+                <option value="2">2 Bots (3 Players • 2 Decks)</option>
+                <option value="3">3 Bots (4 Players • 2 Decks)</option>
+                <option value="4">4 Bots (5 Players • 2 Decks)</option>
+              </select>
+            </div>
+            <div class="mt-3">
+              <label class="block text-xs sm:text-sm font-semibold text-emerald-300 mb-1">Bot Play Speed</label>
+              <select id="lobby-bot-speed-select" class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white text-sm sm:text-base font-semibold">
+                <option value="800">Fast (0.8s)</option>
+                <option value="2000" selected>Normal (2.0s)</option>
+                <option value="3000">Slow (3.0s)</option>
+                <option value="4500">Very Slow (4.5s)</option>
+              </select>
+            </div>
+          </div>
+          <button id="start-solo-btn" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-emerald-950 font-bold text-sm sm:text-base shadow-lg transition transform active:scale-95">
+            Start Solo Game
+          </button>
+        </div>
+
+        <div class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 hover:border-emerald-400/60 transition">
+          <div>
+            <div class="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 flex items-center justify-center text-2xl mb-3">🌐</div>
+            <h2 class="text-xl font-bold text-white">Create Online Room</h2>
+            <p class="text-sm text-emerald-200/80 mt-1">Host a real-time multiplayer room and share the code with friends.</p>
+            <div class="mt-4">
+              <label class="block text-xs sm:text-sm font-semibold text-emerald-300 mb-1">Max Players</label>
+              <select id="max-players-select" class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white text-sm sm:text-base font-semibold">
+                <option value="2" selected>2 Players (1 Deck)</option>
+                <option value="3">3 Players (2 Decks)</option>
+                <option value="4">4 Players (2 Decks)</option>
+                <option value="5">5 Players (2 Decks)</option>
+                <option value="6">6 Players (3 Decks)</option>
+                <option value="7">7 Players (3 Decks)</option>
+                <option value="8">8 Players (3 Decks)</option>
+                <option value="9">9 Players (4 Decks)</option>
+                <option value="10">10 Players (4 Decks)</option>
+              </select>
+            </div>
+          </div>
+          <button id="create-room-btn" type="button" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm sm:text-base shadow-lg transition transform active:scale-95 disabled:opacity-60">
+            Create Room
+          </button>
+        </div>
+
+        <div class="bg-emerald-950/80 border border-emerald-700/60 rounded-2xl p-5 shadow-xl flex flex-col justify-between gap-4 hover:border-sky-400/60 transition">
+          <div>
+            <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center text-2xl mb-3">🎟️</div>
+            <h2 class="text-xl font-bold text-white">Join Room</h2>
+            <p class="text-sm text-emerald-200/80 mt-1">Have a room code from a friend? Enter it below to join the table.</p>
+            <div class="mt-4">
+              <label class="block text-xs sm:text-sm font-semibold text-emerald-300 mb-1">Room Code</label>
+              <input id="join-code-input" type="text" maxlength="6" placeholder="e.g. A7K9P"
+                class="w-full px-3 py-2 rounded-xl bg-emerald-900 border border-emerald-600/60 text-white uppercase tracking-widest text-sm sm:text-base font-bold placeholder-emerald-400/50" />
+            </div>
+          </div>
+          <button id="join-room-btn" type="button" class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm sm:text-base shadow-lg transition transform active:scale-95 disabled:opacity-60">
+            Join Room
+          </button>
+        </div>
+      </div>
+
+      <button id="lobby-rules-btn" type="button" class="text-sm sm:text-base text-emerald-200 hover:text-amber-300 underline underline-offset-4 transition">
+        View Complete Rules & Scoring
+      </button>
+    </section>
+
+    <section id="waiting-screen" class="hidden w-full max-w-2xl px-4 py-8 flex flex-col items-center gap-6">
+      <div class="w-full bg-emerald-950/85 border border-emerald-700/60 rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
+        <div class="text-xs sm:text-sm font-semibold uppercase tracking-widest text-emerald-300">Multiplayer Lobby</div>
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-white">Waiting for Players</h2>
+        <div class="inline-flex items-center gap-3 bg-emerald-900/90 border border-amber-400/50 rounded-2xl px-6 py-3">
+          <span class="text-xs sm:text-sm text-emerald-200 uppercase tracking-wider font-semibold">Room Code</span>
+          <span id="waiting-room-code" class="text-2xl sm:text-3xl font-black tracking-widest text-amber-300">——</span>
+          <button id="waiting-copy-btn" type="button" class="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs sm:text-sm font-semibold transition">Copy</button>
+        </div>
+        <div id="waiting-players-list" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-left mt-4"></div>
+        <div class="pt-4 flex flex-wrap justify-center gap-3">
+          <button id="start-online-game-btn" type="button" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 font-bold text-sm sm:text-base shadow-lg transition disabled:opacity-50">Deal Cards & Start</button>
+          <button id="cancel-waiting-btn" type="button" class="px-5 py-3 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-semibold text-sm sm:text-base transition">Leave Room</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="game-screen" class="hidden w-full h-full min-h-0 flex flex-col justify-between px-2 sm:px-4 pt-1.5 pb-2 sm:pb-3 gap-1.5 max-w-[1440px] mx-auto overflow-hidden">
+      <div class="flex-1 min-h-0 flex items-start justify-between gap-2 sm:gap-3 w-full">
+        <aside id="left-stacks-rail" aria-label="Left opponent stacks" class="side-stack-rail"></aside>
+
+        <div class="flex-1 min-w-0 h-full flex flex-col items-center justify-center relative">
+          <div class="flex items-center justify-center gap-4 sm:gap-6 md:gap-8 max-w-full">
+            <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-950/35 text-center p-1.5">
+              <span class="text-xs font-bold text-emerald-300">Decks</span>
+              <span id="table-decks-count" class="text-xl font-black text-white">1</span>
+              <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">Target<br/>250 pts</span>
+            </div>
+
+            <div class="relative shrink-0" id="center-pile-hover-anchor">
+              <div id="center-pile-zone" class="relative flex flex-col items-center justify-center w-44 h-52 sm:w-56 sm:h-64 rounded-3xl border-2 border-emerald-400/45 bg-emerald-950/50 shadow-2xl shrink-0 p-3 cursor-pointer">
+                <div id="center-pile-cards" class="relative flex items-center justify-center flex-1"></div>
+                <div id="center-pile-badge" class="mt-1.5 px-3.5 py-1 rounded-full bg-emerald-900/90 border border-emerald-600/60 text-base sm:text-xl font-extrabold text-amber-300 whitespace-nowrap">0 cards • 0 pts</div>
+              </div>
+              <div id="pile-hover-popover" class="hidden rounded-2xl bg-emerald-950/95 border border-amber-400/70 shadow-2xl backdrop-blur-md p-3 text-left">
+                <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Pile Contents</span>
+                  <span id="pile-hover-summary" class="text-[11px] font-bold text-emerald-200">0 cards • 0 pts</span>
+                </div>
+                <div id="pile-hover-list" class="flex flex-wrap gap-1.5 max-h-52 overflow-y-auto scrollbar-thin pr-0.5"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-col items-center shrink-0">
+              <div id="pile-value-counter" class="flex flex-col items-center justify-center w-28 sm:w-36 h-36 sm:h-40 rounded-3xl border-2 border-amber-400/65 bg-gradient-to-b from-emerald-900/95 to-emerald-950/95 px-3 py-3 text-center shadow-2xl transition-all duration-300">
+                <span class="text-[11px] sm:text-xs uppercase tracking-wider font-extrabold text-amber-300 leading-tight">Same Card</span>
+                <span class="text-[10px] sm:text-[11px] uppercase tracking-widest text-emerald-300/70 font-semibold mb-1">Played</span>
+                <div id="pile-value-rank-badge" class="w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-400/80 flex items-center justify-center shadow-inner my-1">
+                  <span id="pile-value-rank" class="text-2xl sm:text-4xl font-black text-white tracking-tight drop-shadow">—</span>
+                </div>
+                <span id="pile-value-count" class="text-sm sm:text-base font-black text-amber-400 drop-shadow-sm mt-1 leading-none">0 played</span>
+              </div>
+            </div>
+
+            <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-amber-400/35 bg-emerald-950/35 text-center p-1.5">
+              <span class="text-xs font-bold text-amber-300">Same</span>
+              <span id="table-streak-count" class="text-xl font-black text-white">0/4</span>
+              <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">4 voids<br/>the pile</span>
+            </div>
+          </div>
+
+          <div id="locked-card-banner" role="status" aria-live="polite" class="hidden mt-3 w-full max-w-3xl rounded-2xl bg-sky-950/90 border-2 border-sky-400/80 px-4 py-2 shadow-lg flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold text-sky-200">
+            <span>🔒</span>
+            <span id="locked-card-banner-text">Play the locked stack card.</span>
+          </div>
+
+          <div id="play-history-panel" class="mt-2 w-full max-w-3xl rounded-2xl bg-emerald-950/85 border border-emerald-700/60 px-4 py-2 shadow-lg flex flex-col gap-1">
+            <div class="flex items-start gap-2 text-xs sm:text-sm">
+              <span class="uppercase tracking-wider font-extrabold text-amber-300 shrink-0">Latest Play:</span>
+              <span id="latest-play-msg" class="font-semibold text-white break-words">Waiting for move...</span>
+            </div>
+            <div class="relative" id="play-history-hover-anchor">
+              <div id="previous-plays-list" class="flex flex-col gap-1 cursor-pointer rounded-lg hover:bg-emerald-900/45 transition px-1 -mx-1 py-0.5"></div>
+              <div id="play-history-popover" class="hidden rounded-2xl bg-emerald-950/95 border border-amber-400/70 shadow-2xl backdrop-blur-md p-3 text-left">
+                <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
+                  <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Last 10 Plays</span>
+                  <span class="text-[11px] font-bold text-emerald-200">Newest first</span>
+                </div>
+                <div id="play-history-popover-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside id="right-stacks-rail" aria-label="Right opponent stacks" class="side-stack-rail"></aside>
+      </div>
+
+      <div class="player-dock-area shrink-0 bg-emerald-950/60 border border-emerald-700/50 rounded-3xl p-3 sm:p-4 shadow-2xl backdrop-blur-sm flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="my-player-name" class="text-sm sm:text-base font-bold text-white flex items-center gap-2 flex-wrap">You</span>
+            <span id="my-score-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-800 text-xs sm:text-sm font-bold text-amber-300">0 pts</span>
+            <span id="my-cards-count" class="text-xs sm:text-sm text-emerald-300">19 cards left</span>
+            <span id="my-hand-points" class="text-xs sm:text-sm text-emerald-300">0 Points for Face-Up Cards</span>
+          </div>
+        </div>
+        <div class="flex flex-col items-center">
+          <div class="text-xs uppercase tracking-wider font-semibold text-emerald-300/85 mb-1">Cards with Blue borders MUST BE PLAYED — Cards with Yellow borders may be de-selected</div>
+          <div class="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+            <div id="my-stacks-area" class="flex items-center justify-center gap-2.5 sm:gap-4 flex-wrap"></div>
+            <button id="play-selected-btn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 text-sm sm:text-base font-bold shadow-lg disabled:opacity-40 flex items-center gap-2 shrink-0" disabled>
+              <span>Play Selected</span>
+              <span id="play-preview-badge" class="hidden px-2 py-0.5 rounded-md bg-emerald-950/20 text-xs font-extrabold"></span>
+            </button>
+          </div>
+        </div>
+        <div class="w-full flex flex-col items-center">
+          <div id="stack-error-msg" role="alert" aria-live="polite" class="hidden mb-1.5 px-4 py-1.5 rounded-full bg-rose-600/95 border border-rose-300/60 text-white text-sm sm:text-base font-bold shadow-md transition-opacity duration-200"></div>
+          <div class="text-xs uppercase tracking-wider font-semibold text-emerald-300/85 mb-1 text-center">Your Hand</div>
+          <div id="my-hand-area" class="w-full overflow-x-auto pb-2.5 pt-3 px-3 sm:px-4">
+            <div id="my-hand-track" class="flex items-center gap-1.5 sm:gap-2 w-max"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="scoreboard-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Scoreboard</h3>
+        <button id="close-scoreboard-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold">×</button>
+      </div>
+      <div id="scoreboard-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin"></div>
+    </div>
+  </div>
+
+  <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto scrollbar-thin">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.2915.11</div>
+        </div>
+        <button id="close-rules-btn" type="button" class="w-9 h-9 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
+      </div>
+      <div class="space-y-3 text-sm sm:text-base text-emerald-100 leading-relaxed">
+        <div>
+          <h4 class="font-bold text-amber-300">Programmed by Alan Greenstein.  Thanks for Playing.</h4>
+          <p>==============================================================================</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-amber-300">Setup</h4>
+          <p>Each player is dealt 19 cards. 4 stacks of 2 cards are made (bottom face-down Mystery card, top face-up). The remaining 11 cards form your hand.</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-amber-300">Playing Cards</h4>
+          <p>First play in a round: play 1 or more cards of the <strong>same rank</strong> from your hand and/or face-up stacks. On subsequent turns, you must play a rank <strong>equal to or lower</strong> than the pile (A &lt; 2–9 &lt; J &lt; Q &lt; K).</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-amber-300">Voiding the Pile</h4>
+          <p>Playing a <strong>single 10</strong> immediately voids the pile and lets you go again! (Only <strong>one 10</strong> may be played per turn.) Adding cards that result in <strong> 4 or more of the same card </strong>  stacked in the pile also voids the pile and lets you go again.</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-amber-300">Playing Higher</h4>
+          <p>If you play a rank higher than the pile, you <strong>pick up all cards in the pile</strong> into your hand, and the cards you just played become the new pile.</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-amber-300">Mystery Cards</h4>
+          <p>Once a stack's face-up card is played, the face-down Mystery card underneath stays hidden until a later turn. Clicking it flips it face-up as your locked anchor while you select any matching cards before playing. Once a card in a stack (face up or down) is clicked, it must be played.</p>
+        </div>
+        <div>
+          <h4 class="font-bold text-amber-300">Scoring (Lowest Wins)</h4>
+          <p>When a player empties their hand and all 4 stacks, everyone else adds up their remaining cards: <strong>Ace–9 = face value</strong>, <strong>J/Q/K = 10 pts</strong>, <strong>10 = 20 pts</strong>. Game ends when someone hits 250+ points.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="round-summary-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-emerald-950 border border-amber-400/50 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4 text-center">
+      <div id="round-summary-badge" class="inline-flex px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs sm:text-sm font-bold uppercase tracking-wider">Round Complete</div>
+      <h3 id="round-summary-title" class="font-display text-3xl sm:text-4xl font-bold text-white">Round Over!</h3>
+      <div id="round-summary-meta" class="flex flex-col items-center justify-center gap-1.5 text-xs sm:text-sm text-emerald-200">
+        <div class="text-xs sm:text-sm text-emerald-100">
+          <span class="uppercase tracking-wider font-extrabold text-amber-300">Latest Play:</span>
+          <span id="round-summary-latest-play" class="font-semibold text-white">—</span>
+        </div>
+        <button id="round-summary-history-btn" type="button" aria-expanded="false" aria-controls="round-summary-history-panel"
+          class="mt-0.5 px-3 py-1 rounded-lg bg-emerald-900/90 hover:bg-emerald-800 border border-emerald-600/60 text-xs font-bold text-amber-300 transition">
+          Show Last 10 Plays
+        </button>
+      </div>
+      <div id="round-summary-history-panel" class="hidden rounded-2xl bg-emerald-900/65 border border-emerald-700/70 p-3 text-left">
+        <div class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-emerald-700/70">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Last 10 Plays</span>
+          <span class="text-[11px] font-bold text-emerald-200">Newest first</span>
+        </div>
+        <div id="round-summary-history-list" class="space-y-1.5 max-h-44 overflow-y-auto round-complete-scroll pr-1"></div>
+      </div>
+      <p id="round-summary-subtitle" class="text-sm sm:text-base text-emerald-200"></p>
+      <div id="round-summary-scores" class="space-y-2 text-left max-h-60 overflow-y-auto round-complete-scroll pr-1"></div>
+      <div class="pt-2 flex justify-center gap-3">
+        <button id="next-round-btn" type="button" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 font-bold text-sm sm:text-base shadow-lg">Start Next Round</button>
+        <button id="summary-leave-btn" type="button" class="px-5 py-3 rounded-xl bg-emerald-800 text-white font-semibold text-sm sm:text-base">Back to Lobby</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'tens-card-game';
+    const firebaseConfig = {
+      apiKey: "AIzaSyAwK7g9-UbdeW0howf6nQ1OT__bgt_1Vy8",
+      authDomain: "tens-card-game-6802d.firebaseapp.com",
+      projectId: "tens-card-game-6802d",
+      storageBucket: "tens-card-game-6802d.firebasestorage.app",
+      messagingSenderId: "1003734255388",
+      appId: "1:1003734255388:web:9c7296f1eea68c38211cd9"
+    };
+
+    const STACK_ERROR_DURATION_MS = 3000;
+    const TOAST_DURATION_MS = 3000;
+    const INLINE_PREVIOUS_PLAYS = 2;
+    const MAX_PREVIOUS_PLAYS = 10;
+    let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
+    let stackErrorTimer = null;
+
+    function setNameError(show) {
+      const input = document.getElementById('player-name-input');
+      const err = document.getElementById('player-name-error');
+      if (input) {
+        input.classList.toggle('border-rose-400', show);
+        input.classList.toggle('ring-2', show);
+        input.classList.toggle('ring-rose-400', show);
+      }
+      if (err) err.classList.toggle('hidden', !show);
+    }
+
+    function requirePlayerName() {
+      const input = document.getElementById('player-name-input');
+      const name = (input?.value || '').trim();
+      if (!name) {
+        setNameError(true);
+        input?.focus();
+        showToast('Display name is required.', 'rose');
+        return null;
+      }
+      setNameError(false);
+      return name;
+    }
+
+    function clearStackError() {
+      if (stackErrorTimer) { clearTimeout(stackErrorTimer); stackErrorTimer = null; }
+      const el = document.getElementById('stack-error-msg');
+      if (!el) return;
+      el.textContent = '';
+      el.classList.add('hidden');
+    }
+
+    function showStackError(msg) {
+      const el = document.getElementById('stack-error-msg');
+      if (!el) { showToast(msg, 'rose'); return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (stackErrorTimer) clearTimeout(stackErrorTimer);
+      stackErrorTimer = setTimeout(() => {
+        stackErrorTimer = null;
+        el.textContent = '';
+        el.classList.add('hidden');
+      }, STACK_ERROR_DURATION_MS);
+    }
+
+    function showToast(msg, color = 'emerald') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = color === 'amber' ? 'bg-amber-500 text-emerald-950'
+        : color === 'rose' ? 'bg-rose-600 text-white'
+        : 'bg-emerald-900/95 text-white border border-emerald-500/60';
+      el.className = `animate-toast px-4 py-2 rounded-full text-sm sm:text-base font-bold shadow-xl ${bg}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), TOAST_DURATION_MS + 100);
+    }
+
+    window.addEventListener('error', (e) => {
+      console.error('Page error:', e.error || e.message);
+      showToast(e.message || 'Script error', 'rose');
+    });
+
+    async function loadFirebase() {
+      if (fb) return fb;
+      if (fbError) throw fbError;
+      try {
+        const [{ initializeApp }, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+        ]);
+        const app = initializeApp(firebaseConfig);
+        fb = { app, auth: authMod.getAuth(app), db: fsMod.getFirestore(app), authMod, fsMod };
+        return fb;
+      } catch (err) { fbError = err; throw err; }
+    }
+
+    async function ensureAuth() {
+      const { auth, authMod } = await loadFirebase();
+      if (auth.currentUser) return auth.currentUser;
+      if (!authReadyPromise) {
+        authReadyPromise = (async () => {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) await authMod.signInWithCustomToken(auth, __initial_auth_token);
+          else await authMod.signInAnonymously(auth);
+          if (!auth.currentUser) throw new Error('Anonymous sign-in returned no user');
+          return auth.currentUser;
+        })().finally(() => { authReadyPromise = null; });
+      }
+      return authReadyPromise;
+    }
+
+    let soundEnabled = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    let lastSummaryStatus = null;
+
+    function setSoundEnabled(enabled) {
+      soundEnabled = Boolean(enabled);
+      document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+      const onBtn = document.getElementById('lobby-sound-on-btn');
+      const offBtn = document.getElementById('lobby-sound-off-btn');
+      if (onBtn && offBtn) {
+        const baseBtnClass = 'py-1.5 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 whitespace-nowrap';
+        onBtn.setAttribute('aria-pressed', String(soundEnabled));
+        offBtn.setAttribute('aria-pressed', String(!soundEnabled));
+        onBtn.className = soundEnabled
+          ? `${baseBtnClass} bg-amber-400 text-emerald-950 shadow`
+          : `${baseBtnClass} text-emerald-200 hover:text-white`;
+        offBtn.className = !soundEnabled
+          ? `${baseBtnClass} bg-rose-500 text-white shadow`
+          : `${baseBtnClass} text-emerald-200 hover:text-white`;
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const now = audioCtx.currentTime;
+        if (type === 'roundComplete') {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, i) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + i * 0.085);
+            gain.gain.setValueAtTime(0.001, now + i * 0.085);
+            gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.085 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.085 + 0.36);
+            osc.connect(gain).connect(audioCtx.destination);
+            osc.start(now + i * 0.085);
+            osc.stop(now + i * 0.085 + 0.38);
+          });
+          return;
+        }
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        if (type === 'card') { osc.type = 'triangle'; osc.frequency.setValueAtTime(520, now); osc.frequency.exponentialRampToValueAtTime(220, now + 0.08); gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09); osc.start(now); osc.stop(now + 0.1); }
+        else if (type === 'void') { osc.type = 'sine'; osc.frequency.setValueAtTime(340, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.18); gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25); osc.start(now); osc.stop(now + 0.26); }
+        else if (type === 'pickup') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.16); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18); osc.start(now); osc.stop(now + 0.2); }
+        else if (type === 'turnEnd') { osc.type = 'sine'; osc.frequency.setValueAtTime(660, now + 0.06); osc.frequency.exponentialRampToValueAtTime(495, now + 0.17); gain.gain.setValueAtTime(0.001, now + 0.06); gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18); osc.start(now + 0.06); osc.stop(now + 0.19); }
+      } catch (_) {}
+    }
+
+    const SUITS = ['♠', '♥', '♦', '♣'];
+    const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const RANK_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, J: 11, Q: 12, K: 13 };
+    const POINT_VALUE = { A: 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 20, J: 10, Q: 10, K: 10 };
+    const decksNeeded = (n) => (n <= 2 ? 1 : n <= 5 ? 2 : n <= 8 ? 3 : 4);
+    const rankKey = (r) => String(r ?? '').trim().toUpperCase();
+    const cardPoints = (c) => (c ? (POINT_VALUE[rankKey(c.rank)] ?? 0) : 0);
+    const pilePoints = (pile) => (pile || []).reduce((s, c) => s + cardPoints(c), 0);
+    const generateRoomCode = () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    };
+
+    function createShuffledDeck(numDecks) {
+      const deck = []; let uid = 1;
+      for (let d = 0; d < numDecks; d++) for (const suit of SUITS) for (const rank of RANKS) deck.push({ id: `${d}-${rank}-${suit}-${uid++}`, rank, suit });
+      for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      return deck;
+    }
+    const sortHand = (hand) => [...hand].sort((a, b) => (rankKey(a.rank) === '10') - (rankKey(b.rank) === '10') || ((RANK_VALUE[rankKey(a.rank)] ?? 0) - (RANK_VALUE[rankKey(b.rank)] ?? 0)) || a.suit.localeCompare(b.suit));
+    function getConsecutiveTopCount(pile) {
+      if (!pile?.length) return 0;
+      const topRank = rankKey(pile[pile.length - 1].rank);
+      let count = 0;
+      for (let i = pile.length - 1; i >= 0 && rankKey(pile[i].rank) === topRank; i--) count++;
+      return count;
+    }
+    const totalPlayerCards = (p) => p.hand.length + p.stacks.reduce((s, st) => s + (st.top ? 1 : 0) + (st.bottom ? 1 : 0), 0);
+    const playerHandPoints = (p) => (p.hand || []).reduce((s, c) => s + cardPoints(c), 0);
+    const playerRemainingPoints = (p) =>
+      playerHandPoints(p) +
+      (p.stacks || []).reduce((s, st) => s + cardPoints(st?.top), 0);
+
+    let mode = 'solo', myId = 'local-player', roomCode = null, gameState = null, selectedCards = [], lockedSelection = null, activeSelectionRank = null, botTimer = null, botSpeedMs = 2000;
+    let isExecutingTurn = false;
+    let botRetryKey = null;
+    let botRetryCount = 0;
+    let botWatchdog = null;
+    let flipHoldSince = null;
+    let pileHoverHideTimer = null;
+    let historyHoverHideTimer = null;
+    let roundSummaryHistoryOpen = false;
+    let openSummaryPlayerCards = new Set();
+
+    function isPlayHistoryEntry(text) {
+      if (!text) return false;
+      if (text.startsWith('Round ') || text.includes('starts Round ')) return false;
+      if (text.startsWith('Flipped ') || text.includes('locked stack card')) return false;
+      return true;
+    }
+
+    function getPlayHistoryList(state) {
+      if (!state) return [];
+      if (Array.isArray(state.playHistory) && state.playHistory.length) {
+        return state.playHistory.filter(isPlayHistoryEntry).slice(0, MAX_PREVIOUS_PLAYS + 1);
+      }
+      const fallback = [
+        state.lastAction,
+        state.previousPlayAction,
+        state.secondPreviousPlayAction
+      ].filter(isPlayHistoryEntry);
+      return fallback.slice(0, MAX_PREVIOUS_PLAYS + 1);
+    }
+
+    function recordPlayAction(state, actionText) {
+      if (!isPlayHistoryEntry(actionText)) return;
+      const existing = getPlayHistoryList(state);
+      const nextHistory = [actionText, ...existing].slice(0, MAX_PREVIOUS_PLAYS + 1);
+      state.playHistory = nextHistory;
+      state.lastAction = nextHistory[0] || null;
+      state.previousPlayAction = nextHistory[1] || null;
+      state.secondPreviousPlayAction = nextHistory[2] || null;
+    }
+
+    function renderHistoryRows(listEl, entries, emptyText) {
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      if (!entries.length) {
+        listEl.innerHTML = `<div class="px-3 py-2 rounded-xl bg-emerald-900/70 text-xs text-emerald-200/80">${emptyText}</div>`;
+        return;
+      }
+      entries.forEach((entry, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs';
+        const num = document.createElement('span');
+        num.className = 'font-extrabold text-amber-300 shrink-0 w-5';
+        num.textContent = `${idx + 1}.`;
+        const text = document.createElement('span');
+        text.className = 'text-emerald-100 break-words';
+        text.textContent = entry;
+        row.append(num, text);
+        listEl.appendChild(row);
+      });
+    }
+
+    function renderPlayHistoryPopover() {
+      const listEl = document.getElementById('play-history-popover-list');
+      if (!listEl || !gameState) return;
+      const entries = getPlayHistoryList(gameState).slice(1, MAX_PREVIOUS_PLAYS + 1);
+      renderHistoryRows(listEl, entries, 'No previous plays yet.');
+    }
+
+    function renderRoundSummaryHistory() {
+      const panel = document.getElementById('round-summary-history-panel');
+      const btn = document.getElementById('round-summary-history-btn');
+      const listEl = document.getElementById('round-summary-history-list');
+      if (!panel || !btn || !listEl) return;
+      panel.classList.toggle('hidden', !roundSummaryHistoryOpen);
+      btn.setAttribute('aria-expanded', String(roundSummaryHistoryOpen));
+      btn.textContent = roundSummaryHistoryOpen ? 'Hide Last 10 Plays' : 'Show Last 10 Plays';
+      if (!roundSummaryHistoryOpen || !gameState) return;
+      const entries = getPlayHistoryList(gameState).slice(0, MAX_PREVIOUS_PLAYS);
+      renderHistoryRows(listEl, entries, 'No plays recorded yet.');
+    }
+
+    function createCardChip(card, extraClass = '', labelOverride = null) {
+      const isRed = card.suit === '♥' || card.suit === '♦';
+      const chip = document.createElement('span');
+      chip.className = `pile-chip ${isRed ? 'card-suit-red' : 'card-suit-black'} ${rankKey(card.rank) === '10' ? 'ten-chip' : ''} ${extraClass}`.trim();
+      chip.textContent = labelOverride || `${card.rank}${card.suit}`;
+      return chip;
+    }
+
+    function buildPlayerRemainingCardsPanel(player) {
+      const wrap = document.createElement('div');
+      wrap.className = 'mt-2.5 pt-2.5 border-t border-emerald-700/70 space-y-2.5 text-xs';
+
+      const handSection = document.createElement('div');
+      const handLabel = document.createElement('div');
+      handLabel.className = 'font-bold uppercase tracking-wider text-emerald-300 mb-1';
+      const hand = player?.hand || [];
+      handLabel.textContent = `Hand (${hand.length})`;
+      handSection.appendChild(handLabel);
+
+      const handChips = document.createElement('div');
+      handChips.className = 'flex flex-wrap gap-1';
+      if (!hand.length) {
+        handChips.innerHTML = '<span class="text-emerald-300/70 italic">None</span>';
+      } else {
+        sortHand(hand).forEach(card => handChips.appendChild(createCardChip(card)));
+      }
+      handSection.appendChild(handChips);
+      wrap.appendChild(handSection);
+
+      const stacksSection = document.createElement('div');
+      const stacksLabel = document.createElement('div');
+      stacksLabel.className = 'font-bold uppercase tracking-wider text-emerald-300 mb-1';
+      stacksLabel.textContent = 'Stacks (Face-Up & Face-Down)';
+      stacksSection.appendChild(stacksLabel);
+
+      const stacksGrid = document.createElement('div');
+      stacksGrid.className = 'grid grid-cols-2 gap-1.5';
+      (player?.stacks || []).forEach((st, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'rounded-lg bg-emerald-950/80 border border-emerald-700/60 px-2 py-1.5 space-y-1';
+        const slotTitle = document.createElement('div');
+        slotTitle.className = 'text-[10px] font-extrabold uppercase tracking-wider text-amber-300';
+        slotTitle.textContent = `Stack ${idx + 1}`;
+        slot.appendChild(slotTitle);
+
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap items-center gap-1';
+        if (st?.top) {
+          row.appendChild(createCardChip(st.top, '', `${st.top.rank}${st.top.suit} ↑`));
+        }
+        if (st?.bottom) {
+          row.appendChild(createCardChip(st.bottom, 'mystery-chip', `${st.bottom.rank}${st.bottom.suit} ↓`));
+        }
+        if (!st?.top && !st?.bottom) {
+          const empty = document.createElement('span');
+          empty.className = 'text-emerald-400/65 italic';
+          empty.textContent = 'Empty';
+          row.appendChild(empty);
+        }
+        slot.appendChild(row);
+        stacksGrid.appendChild(slot);
+      });
+      stacksSection.appendChild(stacksGrid);
+      wrap.appendChild(stacksSection);
+
+      return wrap;
+    }
+
+    function showPlayHistoryPopover() {
+      if (historyHoverHideTimer) { clearTimeout(historyHoverHideTimer); historyHoverHideTimer = null; }
+      const pop = document.getElementById('play-history-popover');
+      if (!pop || !gameState) return;
+      renderPlayHistoryPopover();
+      pop.classList.remove('hidden');
+    }
+
+    function scheduleHidePlayHistoryPopover() {
+      if (historyHoverHideTimer) clearTimeout(historyHoverHideTimer);
+      historyHoverHideTimer = setTimeout(() => {
+        const pop = document.getElementById('play-history-popover');
+        if (pop) pop.classList.add('hidden');
+      }, 140);
+    }
+
+    function showPilePopover() {
+      if (pileHoverHideTimer) { clearTimeout(pileHoverHideTimer); pileHoverHideTimer = null; }
+      const pop = document.getElementById('pile-hover-popover');
+      if (!pop || !gameState) return;
+      renderPilePopover();
+      pop.classList.remove('hidden');
+    }
+
+    function scheduleHidePilePopover() {
+      if (pileHoverHideTimer) clearTimeout(pileHoverHideTimer);
+      pileHoverHideTimer = setTimeout(() => {
+        const pop = document.getElementById('pile-hover-popover');
+        if (pop) pop.classList.add('hidden');
+      }, 120);
+    }
+
+    function renderPilePopover() {
+      const summaryEl = document.getElementById('pile-hover-summary');
+      const listEl = document.getElementById('pile-hover-list');
+      if (!summaryEl || !listEl || !gameState) return;
+      const pile = gameState.pile || [];
+      summaryEl.textContent = `${pile.length} ${pile.length === 1 ? 'card' : 'cards'} • ${pilePoints(pile)} pts`;
+      listEl.innerHTML = '';
+      if (!pile.length) {
+        listEl.innerHTML = '<div class="text-xs text-emerald-300/80 py-1">Pile is empty.</div>';
+        return;
+      }
+      [...pile].reverse().forEach((card, idx) => {
+        const isRed = card.suit === '♥' || card.suit === '♦';
+        const chip = document.createElement('span');
+        chip.className = `pile-chip ${isRed ? 'card-suit-red' : 'card-suit-black'} ${rankKey(card.rank) === '10' ? 'ten-chip' : ''}`;
+        chip.title = idx === 0 ? 'Top of pile' : `Card #${pile.length - idx}`;
+        chip.textContent = `${card.rank}${card.suit}`;
+        listEl.appendChild(chip);
+      });
+    }
+
+    function clearBotTimer() {
+      if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+    }
+
+    function stopBotWatchdog() {
+      if (botWatchdog) { clearInterval(botWatchdog); botWatchdog = null; }
+    }
+
+    function armBotWatchdog() {
+      stopBotWatchdog();
+      botWatchdog = setInterval(async () => {
+        if (mode !== 'solo' || !gameState || gameState.status !== 'playing' || isExecutingTurn) return;
+        const current = gameState.players[gameState.turnIndex];
+        if (!current?.isBot) return;
+
+        if (gameState.flipHold) {
+          if (gameState.flipHold.playerId !== current.id || (flipHoldSince && Date.now() - flipHoldSince > 5000)) {
+            console.warn('Clearing stale flipHold on bot turn:', gameState.round, current.name);
+            const nextState = structuredClone(gameState);
+            nextState.flipHold = null;
+            flipHoldSince = null;
+            try { await commitGameState(nextState); } catch (_) { gameState = nextState; renderAll(); }
+          } else {
+            return;
+          }
+        }
+
+        if (!botTimer) {
+          console.warn('Bot watchdog re-arming turn:', gameState.round, current.name);
+          scheduleBotIfNeeded();
+        }
+      }, 1500);
+    }
+
+    function getMyPlayer() {
+      if (!gameState?.players?.length) return null;
+      return gameState.players.find(p => p.id === myId) || gameState.players.find(p => !p.isBot) || gameState.players[0];
+    }
+
+    function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length, starterPlayerId = null) {
+      flipHoldSince = null;
+      roundSummaryHistoryOpen = false;
+      openSummaryPlayerCards.clear();
+      const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
+      const deck = createShuffledDeck(numDecks);
+      let idx = 0;
+      const players = existingPlayers.map(p => {
+        const dealt = deck.slice(idx, idx + 19); idx += 19;
+        const stacks = [0, 1, 2, 3].map(s => ({ bottom: dealt[s * 2] || null, top: dealt[s * 2 + 1] || null }));
+        return { ...p, hand: sortHand(dealt.slice(8, 19).filter(Boolean)), stacks, lastRoundPoints: 0 };
+      });
+
+      let startIndex = Math.floor(Math.random() * players.length);
+      if (roundNum > 1 && starterPlayerId) {
+        const winnerIdx = players.findIndex(p => p.id === starterPlayerId);
+        if (winnerIdx !== -1) startIndex = winnerIdx;
+      }
+
+      return {
+        status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex,
+        flipHold: null,
+        pile: [], lastPlayedRank: null, sameCardCount: 0,
+        lastAction: roundNum > 1
+          ? `${players[startIndex].name} won the last round and starts Round ${roundNum}!`
+          : `${players[startIndex].name} starts Round ${roundNum}!`,
+        previousPlayAction: null,
+        secondPreviousPlayAction: null,
+        playHistory: [],
+        roundSummary: null, gameWinner: null
+      };
+    }
+
+    async function commitGameState(state) {
+      gameState = state;
+      flipHoldSince = state?.flipHold ? (flipHoldSince || Date.now()) : null;
+      renderAll();
+      if (mode === 'online' && roomCode) {
+        const { db, fsMod } = await loadFirebase();
+        await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode), state);
+      }
+    }
+
+    async function executePlay(playerIndex, _cardsToPlay, sourceInfo) {
+      if (!gameState || gameState.status !== 'playing' || isExecutingTurn) return;
+      isExecutingTurn = true;
+      clearBotTimer();
+      try {
+        const state = structuredClone(gameState);
+        const player = state.players[playerIndex];
+        if (!player) return;
+        const playedCards = [];
+
+        const rawSources = [...sourceInfo];
+        if (!player.isBot && lockedSelection) {
+          const alreadyPresent = rawSources.some(
+            s => s.source === lockedSelection.source && s.cardId === lockedSelection.cardId && (s.stackIndex ?? null) === (lockedSelection.stackIndex ?? null)
+          );
+          if (!alreadyPresent) {
+            rawSources.unshift({ source: lockedSelection.source, cardId: lockedSelection.cardId, stackIndex: lockedSelection.stackIndex ?? null });
+          }
+        }
+
+        const seenSources = new Set();
+        const finalSources = rawSources.filter((s) => {
+          const key = `${s.source}:${s.cardId}:${s.stackIndex ?? ''}`;
+          if (seenSources.has(key)) return false;
+          seenSources.add(key);
+          return true;
+        });
+
+        for (const item of finalSources) {
+          if (item.source === 'hand') { const i = player.hand.findIndex(c => c.id === item.cardId); if (i !== -1) playedCards.push(player.hand.splice(i, 1)[0]); }
+          else if (item.source === 'stackTop') { const st = player.stacks[item.stackIndex]; if (st?.top?.id === item.cardId) { playedCards.push(st.top); st.top = null; } }
+          else if (item.source === 'stackBottom') {
+            const st = player.stacks[item.stackIndex];
+            if (st && !st.top && st.bottom?.id === item.cardId) { playedCards.push(st.bottom); st.bottom = null; }
+          }
+        }
+        if (!playedCards.length) return;
+        const playedRank = rankKey(playedCards[0].rank);
+        if (playedRank === '10' && playedCards.length > 1) { showStackError('Only one 10 can be played at a time.'); return; }
+
+        const pileRankCount = state.pile.filter(c => rankKey(c.rank) === playedRank).length;
+        const totalRankCount = pileRankCount + playedCards.length;
+        const prevTopRank = state.pile.length ? rankKey(state.pile[state.pile.length - 1].rank) : null;
+        const playedVal = RANK_VALUE[playedRank] ?? 0;
+        const prevTopVal = prevTopRank ? (RANK_VALUE[prevTopRank] ?? 0) : 0;
+
+        const isSameRank = Boolean(prevTopRank) && playedRank === prevTopRank;
+        const isHigherThanPile = Boolean(prevTopRank) && playedRank !== '10' && !isSameRank && playedVal > prevTopVal;
+
+        const playedLabel = playedCards.length === 1
+          ? `1× ${playedCards[0].rank}${playedCards[0].suit}`
+          : `${playedCards.length}× ${playedRank}`;
+
+        let goAgain = false, voided = false, pickedUp = false;
+        let takenPts = 0;
+        const playedPts = pilePoints(playedCards);
+
+        if (playedRank === '10') {
+          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
+          voided = true; goAgain = true;
+          recordPlayAction(state, `${player.name} played a 10 — VOIDED!`);
+          playSound('void');
+        } else if (!isHigherThanPile && totalRankCount >= 4) {
+          state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0;
+          voided = true; goAgain = true;
+          recordPlayAction(state, `${player.name} played ${playedLabel} and voided the pile with ${totalRankCount}× ${playedRank}!`);
+          playSound('void');
+        } else if (isHigherThanPile) {
+          takenPts = pilePoints(state.pile);
+          const netDelta = takenPts - playedPts;
+          const netLabel = netDelta >= 0 ? `+${netDelta}` : `${netDelta}`;
+          player.hand = sortHand([...player.hand, ...state.pile]);
+          state.pile = [...playedCards];
+          state.lastPlayedRank = playedRank;
+          state.sameCardCount = playedCards.length;
+          pickedUp = true;
+          recordPlayAction(
+            state,
+            `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netLabel} pts).`
+          );
+          playSound('pickup');
+        } else {
+          state.pile.push(...playedCards);
+          if (isSameRank || rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length;
+          else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; }
+          recordPlayAction(state, `${player.name} played ${playedCards.length}× ${playedRank}.`);
+          playSound('card');
+        }
+
+        state.flipHold = null;
+        flipHoldSince = null;
+
+        if (totalPlayerCards(player) === 0) {
+          const breakdown = state.players.map(p => {
+            const pts = playerRemainingPoints(p);
+            p.lastRoundPoints = pts;
+            p.score = (p.score || 0) + pts;
+            return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score, isWinner: p.id === player.id };
+          }).sort((a, b) => a.totalPts - b.totalPts);
+          const gameEnded = breakdown.some(b => b.totalPts >= 250);
+          const lastCard = playedCards[playedCards.length - 1] || state.pile[state.pile.length - 1] || null;
+          const champion = gameEnded ? breakdown[0].name : null;
+          state.status = gameEnded ? 'gameover' : 'roundover';
+          if (pickedUp) {
+            const updatedPlayer = state.players.find(p => p.id === player.id);
+            const roundPts = updatedPlayer?.lastRoundPoints ?? 0;
+            const netDelta = takenPts - playedPts + roundPts;
+            const netLabel = netDelta >= 0 ? `+${netDelta}` : `${netDelta}`;
+            recordPlayAction(
+              state,
+              `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netLabel} pts).`
+            );
+          }
+          state.roundSummary = {
+            winnerId: player.id,
+            winnerName: player.name,
+            lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null,
+            latestPlay: state.lastAction || '—',
+            breakdown,
+            gameEnded,
+            champion,
+            championIsBlankYou: false
+          };
+          activeSelectionRank = null;
+        } else if (!goAgain) {
+          state.turnIndex = (state.turnIndex + 1) % state.players.length;
+          activeSelectionRank = null;
+        } else {
+          activeSelectionRank = null;
+        }
+
+        selectedCards = []; lockedSelection = null; clearStackError();
+        botRetryKey = null; botRetryCount = 0;
+        await commitGameState(state);
+        playSound('turnEnd');
+        if (voided || pickedUp) showToast(state.lastAction, voided ? 'amber' : 'rose');
+      } finally {
+        isExecutingTurn = false;
+        scheduleBotIfNeeded();
+      }
+    }
+
+    function scheduleBotIfNeeded() {
+      clearBotTimer();
+      if (mode !== 'solo' || !gameState || gameState.status !== 'playing' || isExecutingTurn) return;
+      const botIdx = gameState.turnIndex, bot = gameState.players[botIdx];
+      if (!bot?.isBot) return;
+      if (gameState.flipHold && gameState.flipHold.playerId !== bot.id) return;
+
+      botTimer = setTimeout(async () => {
+        botTimer = null;
+        if (mode !== 'solo' || !gameState || gameState.status !== 'playing' || isExecutingTurn) return;
+        if (gameState.turnIndex !== botIdx) return;
+        const currentBot = gameState.players[botIdx];
+        if (!currentBot?.isBot) return;
+        if (gameState.flipHold && gameState.flipHold.playerId !== currentBot.id) return;
+
+        const stateKey = `${gameState.round}:${botIdx}:${totalPlayerCards(currentBot)}:${gameState.pile.length}`;
+        try {
+          const groups = {};
+          const addGroup = (source, card, stackIndex) => { if (card) (groups[rankKey(card.rank)] ||= []).push({ source, card, stackIndex }); };
+          currentBot.hand.forEach(c => addGroup('hand', c, null));
+          currentBot.stacks.forEach((s, i) => { if (s.top) addGroup('stackTop', s.top, i); });
+
+          const ranks = Object.keys(groups);
+          const topRank = gameState.pile.length ? rankKey(gameState.pile[gameState.pile.length - 1].rank) : null;
+          if (!ranks.length) {
+            const mIdx = currentBot.stacks.findIndex(s => !s.top && s.bottom);
+            if (mIdx !== -1) {
+              const bottomCard = currentBot.stacks[mIdx].bottom;
+              await executePlay(botIdx, [bottomCard], [{ source: 'stackBottom', cardId: bottomCard.id, stackIndex: mIdx }]);
+              return;
+            }
+            const nextState = structuredClone(gameState);
+            nextState.flipHold = null;
+            flipHoldSince = null;
+            nextState.turnIndex = (botIdx + 1) % nextState.players.length;
+            await commitGameState(nextState);
+            playSound('turnEnd');
+            scheduleBotIfNeeded();
+            return;
+          }
+
+          const nonTens = ranks.filter(r => r !== '10');
+          const chosenRank = !topRank
+            ? (nonTens.length ? nonTens : ranks).sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]
+            : (nonTens.filter(r => RANK_VALUE[r] <= RANK_VALUE[topRank]).sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]
+                || (groups['10'] ? '10' : nonTens.sort((a, b) => RANK_VALUE[b] - RANK_VALUE[a])[0]));
+
+          const items = chosenRank === '10' ? [groups[chosenRank][0]] : groups[chosenRank];
+          await executePlay(botIdx, items.map(i => i.card), items.map(i => ({ source: i.source, cardId: i.card.id, stackIndex: i.stackIndex })));
+        } catch (err) {
+          console.error('Bot turn error:', err, {
+            round: gameState.round,
+            turnIndex: botIdx,
+            pileLen: gameState.pile.length,
+            handLen: currentBot.hand.length
+          });
+          if (botRetryKey === stateKey) botRetryCount += 1;
+          else { botRetryKey = stateKey; botRetryCount = 1; }
+
+          if (gameState && gameState.status === 'playing') {
+            const nextState = structuredClone(gameState);
+            nextState.flipHold = null;
+            flipHoldSince = null;
+            if (botRetryCount >= 2) {
+              nextState.turnIndex = (botIdx + 1) % nextState.players.length;
+              recordPlayAction(nextState, `${currentBot.name} skipped after a turn error.`);
+              botRetryKey = null;
+              botRetryCount = 0;
+            }
+            try {
+              await commitGameState(nextState);
+            } catch (_) {
+              gameState = nextState;
+              renderAll();
+            }
+            scheduleBotIfNeeded();
+          }
+        }
+      }, botSpeedMs);
+    }
+
+    function createCardEl(card, opts = {}) {
+      const el = document.createElement('div');
+      const isRed = card.suit === '♥' || card.suit === '♦';
+      el.className = `playing-card ${isRed ? 'card-suit-red' : 'card-suit-black'} ${card.rank === '10' ? 'ten-card' : ''} ${opts.locked ? 'locked-card' : (opts.selected ? 'selected' : '')} ${opts.disabled ? 'disabled-card' : ''}`;
+      el.innerHTML = `<div class="flex flex-col leading-none"><span class="text-sm sm:text-base font-black">${card.rank}</span><span class="text-xs sm:text-sm">${card.suit}</span></div><div class="absolute inset-0 flex items-center justify-center text-2xl sm:text-3xl opacity-85 pointer-events-none">${card.suit}</div><div class="flex flex-col leading-none items-end rotate-180"><span class="text-sm sm:text-base font-black">${card.rank}</span><span class="text-xs sm:text-sm">${card.suit}</span></div>`;
+      if (opts.locked) {
+        const badge = document.createElement('span');
+        badge.className = 'absolute -top-2 -right-2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 text-xs font-black flex items-center justify-center shadow pointer-events-none';
+        badge.textContent = '🔒';
+        el.appendChild(badge);
+      }
+      if (opts.onClick) el.addEventListener('click', opts.onClick);
+      return el;
+    }
+
+    function createCardBackEl(opts = {}) {
+      const el = document.createElement('div');
+      el.className = `playing-card card-back ${opts.locked ? 'locked-card' : ''} ${opts.disabled ? 'disabled-card' : ''}`;
+      if (opts.label) { const s = document.createElement('span'); s.className = 'absolute inset-0 flex items-center justify-center text-xs font-black uppercase tracking-wider text-amber-300 z-10'; s.textContent = opts.label; el.appendChild(s); }
+      if (opts.locked) {
+        const badge = document.createElement('span');
+        badge.className = 'absolute -top-2 -right-2 w-5 h-5 rounded-full bg-sky-400 text-slate-950 text-xs font-black flex items-center justify-center shadow z-20 pointer-events-none';
+        badge.textContent = '🔒';
+        el.appendChild(badge);
+      }
+      if (opts.onClick) el.addEventListener('click', opts.onClick);
+      return el;
+    }
+
+    function createMiniFaceCard(card) {
+      const el = document.createElement('div');
+      const isRed = card.suit === '♥' || card.suit === '♦';
+      el.className = `mini-card ${isRed ? 'card-suit-red' : 'card-suit-black'} ${rankKey(card.rank) === '10' ? 'ten-card' : ''}`;
+      el.innerHTML = `<span class="mini-card-rank">${card.rank}</span><span class="mini-card-suit self-end">${card.suit}</span>`;
+      return el;
+    }
+
+    function createMiniStacksEl(stacks = []) {
+      const wrap = document.createElement('div');
+      wrap.className = 'mini-stacks';
+      (stacks || []).forEach((st) => {
+        const slot = document.createElement('div');
+        slot.className = 'mini-stack-slot';
+        if (st?.bottom && st?.top) {
+          const back = document.createElement('div');
+          back.className = 'mini-card card-back mini-card-layer-back';
+          slot.appendChild(back);
+          slot.appendChild(createMiniFaceCard(st.top));
+        } else if (st?.top) {
+          slot.appendChild(createMiniFaceCard(st.top));
+        } else if (st?.bottom) {
+          const back = document.createElement('div');
+          back.className = 'mini-card card-back';
+          slot.appendChild(back);
+        } else {
+          slot.innerHTML = '<span class="text-xs text-emerald-500/60">·</span>';
+        }
+        wrap.appendChild(slot);
+      });
+      return wrap;
+    }
+
+    function createSideStackTile(p, active, holding) {
+      const card = document.createElement('div');
+      card.className = `side-stack-card ${active ? 'active-turn' : ''}`;
+      const header = document.createElement('div');
+      header.className = 'flex items-center justify-between gap-1.5 flex-wrap';
+      header.innerHTML = `
+        <div class="flex items-center gap-1 min-w-0">
+          <span class="text-xs sm:text-sm font-bold text-white truncate">${p.isBot ? '🤖 ' : ''}${p.name}</span>
+          ${active ? '<span class="px-1.5 py-0.5 rounded bg-amber-400 text-emerald-950 text-[10px] font-black uppercase shrink-0">Turn</span>' : ''}
+        </div>
+        <div class="text-[11px] text-emerald-300 leading-tight shrink-0">
+          ${totalPlayerCards(p)} cards • ${p.score || 0} pts${holding ? ' • Flip' : ''}
+        </div>
+      `;
+      card.append(header, createMiniStacksEl(p.stacks));
+      return card;
+    }
+
+    function isLockedCard(source, cardId, stackIndex = null) {
+      return Boolean(lockedSelection && lockedSelection.source === source && lockedSelection.cardId === cardId && (lockedSelection.stackIndex ?? null) === (stackIndex ?? null));
+    }
+
+    function isSelectedCard(source, cardId, stackIndex = null) {
+      return selectedCards.some(sc => sc.source === source && sc.card.id === cardId && (sc.stackIndex ?? null) === (stackIndex ?? null));
+    }
+
+    function renderAll() {
+      if (!gameState) return;
+      const lobby = document.getElementById('lobby-screen'), waiting = document.getElementById('waiting-screen'), game = document.getElementById('game-screen'), topbar = document.getElementById('game-topbar');
+      if (gameState.status === 'waiting') {
+        lastSummaryStatus = 'waiting';
+        lobby.classList.add('hidden'); game.classList.add('hidden'); topbar.classList.add('hidden'); waiting.classList.remove('hidden');
+        document.getElementById('waiting-room-code').textContent = roomCode || '—';
+        document.getElementById('waiting-players-list').innerHTML = gameState.players.map(p => `<div class="px-3 py-2 rounded-xl bg-emerald-900/80 border border-emerald-600/50 text-sm sm:text-base font-semibold text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="truncate">${p.name}</span></div>`).join('');
+        const isHost = gameState.players[0]?.id === myId, startBtn = document.getElementById('start-online-game-btn');
+        const needed = gameState.maxPlayers || 2;
+        const isFull = gameState.players.length >= needed;
+        startBtn.disabled = !isHost || !isFull;
+        startBtn.textContent = isHost
+          ? (!isFull ? `Waiting for Players (${gameState.players.length}/${needed})` : 'Deal Cards & Start')
+          : `Waiting for Host (${gameState.players.length}/${needed})...`;
+        return;
+      }
+      lobby.classList.add('hidden'); waiting.classList.add('hidden'); game.classList.remove('hidden'); topbar.classList.remove('hidden');
+      const me = getMyPlayer(), myIndex = Math.max(0, gameState.players.findIndex(p => p.id === me.id));
+      const hold = gameState.flipHold || null;
+      const holdOwner = hold ? gameState.players.find(p => p.id === hold.playerId) : null;
+      const isHoldBlockedForMe = Boolean(hold && hold.playerId !== me.id);
+      const isMyTurn = gameState.turnIndex === myIndex && gameState.status === 'playing' && !isHoldBlockedForMe;
+      const turnPlayer = gameState.players[gameState.turnIndex];
+
+      if (hold && hold.playerId === me.id && !lockedSelection) {
+        const flippedSlot = me.stacks?.[hold.stackIndex];
+        if (flippedSlot?.top) {
+          lockedSelection = { source: 'stackTop', cardId: flippedSlot.top.id, stackIndex: hold.stackIndex };
+          activeSelectionRank = rankKey(flippedSlot.top.rank);
+          const anchor = { source: 'stackTop', card: flippedSlot.top, stackIndex: hold.stackIndex };
+          const matchingStacks = collectMatchingStackCards(me, flippedSlot.top.rank, `stackTop:${flippedSlot.top.id}:${hold.stackIndex}`);
+          const matchingHand = collectMatchingHandCards(me, flippedSlot.top.rank);
+          selectedCards = dedupeSelections([anchor, ...matchingStacks, ...matchingHand]);
+        }
+      }
+
+      document.getElementById('topbar-room-code').textContent = mode === 'online' ? roomCode : 'SOLO';
+      document.getElementById('topbar-round').textContent = gameState.round;
+      const turnEl = document.getElementById('topbar-turn');
+      const turnBox = document.getElementById('topbar-turn-box');
+      turnEl.textContent = isMyTurn ? 'YOUR TURN' : (turnPlayer?.name || '—');
+      turnEl.className = isMyTurn
+        ? 'text-base sm:text-xl font-black text-emerald-950 bg-amber-400 px-3 py-0.5 rounded-lg truncate max-w-[190px] sm:max-w-[280px] shadow'
+        : 'text-base sm:text-xl font-black text-amber-300 truncate max-w-[190px] sm:max-w-[280px]';
+      if (turnBox) {
+        turnBox.className = isMyTurn
+          ? 'ml-auto bg-amber-400/20 border-2 border-amber-300 rounded-2xl px-4 py-1.5 shadow-xl flex items-center gap-2.5 ring-2 ring-amber-400/50'
+          : 'ml-auto bg-emerald-900/95 border-2 border-amber-400/80 rounded-2xl px-4 py-1.5 shadow-lg flex items-center gap-2.5';
+      }
+      const botWrap = document.getElementById('topbar-bot-speed-wrap');
+      botWrap.classList.toggle('hidden', mode !== 'solo'); botWrap.classList.toggle('flex', mode === 'solo');
+      const topCard = gameState.pile.length ? gameState.pile[gameState.pile.length - 1] : null;
+      document.getElementById('topbar-pile-info').textContent = topCard ? `${topCard.rank}${topCard.suit} (${gameState.pile.length})` : 'Empty';
+      document.getElementById('table-decks-count').textContent = gameState.decks;
+      document.getElementById('table-streak-count').textContent = `${getConsecutiveTopCount(gameState.pile)}/4`;
+      document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
+
+      const lockedBanner = document.getElementById('locked-card-banner');
+      const lockedBannerText = document.getElementById('locked-card-banner-text');
+      if (hold && hold.playerId === me.id) {
+        lockedBannerText.textContent = `Play the locked stack card (flipped ${hold.rank}).`;
+        lockedBanner.classList.remove('hidden');
+      } else if (lockedSelection) {
+        lockedBannerText.textContent = 'Play the locked stack card.';
+        lockedBanner.classList.remove('hidden');
+      } else {
+        lockedBanner.classList.add('hidden');
+      }
+
+      const historyEntries = getPlayHistoryList(gameState);
+      const latestText = hold && hold.playerId !== me.id
+        ? `Waiting for ${holdOwner?.name || 'Player'} to finish selecting matching cards...`
+        : (historyEntries[0] || 'Waiting for move...');
+      document.getElementById('latest-play-msg').textContent = latestText;
+
+      const prevListEl = document.getElementById('previous-plays-list');
+      prevListEl.innerHTML = '';
+      const prevEntries = historyEntries.slice(1, INLINE_PREVIOUS_PLAYS + 1);
+      if (!prevEntries.length) {
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-2 text-xs sm:text-sm';
+        row.innerHTML = `<span class="uppercase tracking-wider font-bold text-emerald-300/85 shrink-0">Previous Play:</span><span class="text-emerald-200/80 break-words">—</span>`;
+        prevListEl.appendChild(row);
+      } else {
+        prevEntries.forEach((entry, idx) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-start gap-2 text-xs sm:text-sm';
+          const label = idx === 0 ? 'Previous Play:' : '2nd Previous:';
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'uppercase tracking-wider font-bold text-emerald-300/85 shrink-0';
+          labelSpan.textContent = label;
+          const textSpan = document.createElement('span');
+          textSpan.className = 'text-emerald-200/80 break-words';
+          textSpan.textContent = entry;
+          row.append(labelSpan, textSpan);
+          prevListEl.appendChild(row);
+        });
+      }
+      if (!document.getElementById('play-history-popover').classList.contains('hidden')) renderPlayHistoryPopover();
+
+      const rankEl = document.getElementById('pile-value-rank'), countEl = document.getElementById('pile-value-count');
+      const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
+      const activeCount = gameState.lastPlayedRank ? (gameState.sameCardCount || 0) : getConsecutiveTopCount(gameState.pile);
+      if (activeRank && activeCount > 0) { rankEl.textContent = activeRank; countEl.textContent = `${activeCount} played`; }
+      else { rankEl.textContent = '—'; countEl.textContent = '0 played'; }
+
+      const pileZone = document.getElementById('center-pile-cards');
+      pileZone.replaceChildren();
+      if (topCard) pileZone.appendChild(createCardEl(topCard, { disabled: true }));
+      else pileZone.innerHTML = `<span class="text-sm sm:text-base font-semibold text-emerald-300/75 text-center">Empty Pile</span>`;
+      if (!document.getElementById('pile-hover-popover').classList.contains('hidden')) renderPilePopover();
+
+      const leftRail = document.getElementById('left-stacks-rail');
+      const rightRail = document.getElementById('right-stacks-rail');
+      leftRail.replaceChildren();
+      rightRail.replaceChildren();
+
+      const opponents = [];
+      gameState.players.forEach((p, idx) => {
+        if (p.id === me.id) return;
+        const active = idx === gameState.turnIndex && gameState.status === 'playing';
+        const holding = hold?.playerId === p.id;
+        opponents.push({ p, active, holding });
+      });
+
+      game.dataset.oppCount = String(opponents.length);
+      opponents.forEach(({ p, active, holding }, i) => {
+        const railTile = createSideStackTile(p, active, holding);
+        if (i % 2 === 0) leftRail.appendChild(railTile);
+        else rightRail.appendChild(railTile);
+      });
+
+      const myTurnBadge = isMyTurn
+        ? (hold?.playerId === me.id
+          ? `<span class="px-2 py-0.5 rounded-md bg-sky-400 text-slate-950 text-xs font-black uppercase">Flip: ${hold.rank}</span>`
+          : '<span class="px-2 py-0.5 rounded-md bg-amber-400 text-emerald-950 text-xs font-black uppercase">Your Turn</span>')
+        : `<span class="px-2 py-0.5 rounded-md bg-emerald-900/90 border border-emerald-600/50 text-xs font-semibold text-emerald-200">Turn: ${turnPlayer?.name || '—'}</span>`;
+      document.getElementById('my-player-name').innerHTML = `${me.name} ${myTurnBadge}`;
+      document.getElementById('my-score-pill').textContent = `${me.score || 0} pts`;
+      document.getElementById('my-cards-count').textContent = `${totalPlayerCards(me)} cards left`;
+      document.getElementById('my-hand-points').textContent = `${playerRemainingPoints(me)} Points for Face-Up Cards`;
+
+      const lockedAnchor = lockedSelection ? getLockedAnchorEntry(me) : null;
+      const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
+
+      const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
+      me.stacks.forEach((st, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'relative w-[82px] sm:w-[98px] h-[108px] sm:h-[126px] rounded-xl border-2 border-dashed border-emerald-600/40 flex items-center justify-center';
+        if (st.bottom && st.top) {
+          const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
+          const locked = isLockedCard('stackTop', st.top.id, idx);
+          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
+          slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
+        } else if (st.top) {
+          const locked = isLockedCard('stackTop', st.top.id, idx);
+          const allowedByLock = !lockedSelection || locked || (lockedRank && lockedRank !== '10' && rankKey(st.top.rank) === lockedRank);
+          slot.appendChild(createCardEl(st.top, { selected: isSelectedCard('stackTop', st.top.id, idx), locked, disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('stackTop', st.top, idx) }));
+        } else if (st.bottom) {
+          const disabled = !isMyTurn || Boolean(lockedSelection);
+          slot.appendChild(createCardBackEl({ label: 'Flip', disabled, onClick: () => isMyTurn && flipAndLockMysteryStack(idx) }));
+        } else slot.innerHTML = `<span class="text-xs text-emerald-500/70">Empty</span>`;
+        stacksArea.appendChild(slot);
+      });
+
+      const handArea = document.getElementById('my-hand-area'), handTrack = document.getElementById('my-hand-track'), prevCount = handTrack.children.length;
+      handTrack.innerHTML = '';
+      if (!me.hand.length) { handTrack.className = 'flex items-center justify-center w-full'; handTrack.innerHTML = `<div class="text-sm text-emerald-300/80 py-4">No cards in hand</div>`; }
+      else {
+        handTrack.className = 'flex items-center gap-1.5 sm:gap-2 w-max';
+        me.hand.forEach(c => {
+          const allowedByLock = !lockedSelection || (lockedRank && lockedRank !== '10' && rankKey(c.rank) === lockedRank);
+          handTrack.appendChild(createCardEl(c, { selected: isSelectedCard('hand', c.id, null), disabled: !isMyTurn || !allowedByLock, onClick: () => isMyTurn && toggleSelectCard('hand', c, null) }));
+        });
+        if (prevCount !== me.hand.length) handArea.scrollLeft = 0;
+      }
+
+      const playBtn = document.getElementById('play-selected-btn'), previewBadge = document.getElementById('play-preview-badge');
+      playBtn.disabled = !isMyTurn || !selectedCards.length;
+      if (selectedCards.length) {
+        const stackCards = selectedCards.filter(sc => sc.source !== 'hand');
+        const handCards = selectedCards.filter(sc => sc.source === 'hand');
+        if (stackCards.length === 1 && handCards.length === 0) {
+          previewBadge.textContent = `1× ${stackCards[0].card.rank}`;
+        } else {
+          previewBadge.textContent = `${selectedCards.length}× ${selectedCards[0].card.rank}`;
+        }
+        previewBadge.classList.remove('hidden');
+      } else previewBadge.classList.add('hidden');
+
+      const summaryModal = document.getElementById('round-summary-modal');
+      if (gameState.status === 'roundover' || gameState.status === 'gameover') {
+        const summaryKey = `${gameState.round}:${gameState.status}`;
+        if (lastSummaryStatus !== summaryKey) {
+          lastSummaryStatus = summaryKey;
+          playSound('roundComplete');
+        }
+        summaryModal.classList.remove('hidden');
+        const sum = gameState.roundSummary;
+        const badgeEl = document.getElementById('round-summary-badge');
+        const subtitleEl = document.getElementById('round-summary-subtitle');
+        const nextBtn = document.getElementById('next-round-btn');
+        document.getElementById('round-summary-latest-play').textContent = sum.latestPlay || gameState.lastAction || '—';
+        renderRoundSummaryHistory();
+        const championLabel = sum.champion;
+        if (sum.gameEnded) {
+          badgeEl.textContent = 'Game Over';
+          subtitleEl.textContent = `${sum.winnerName} went out, reaching the 250-point limit. Lowest total score wins!`;
+          nextBtn.textContent = 'Start New Game';
+        } else {
+          badgeEl.textContent = 'Round Complete';
+          subtitleEl.textContent = `${sum.winnerName} emptied all cards.`;
+          nextBtn.textContent = 'Start Next Round';
+        }
+        document.getElementById('round-summary-title').textContent = sum.gameEnded
+          ? (championLabel === me.name ? 'Game Over — You Win!' : `Game Over — ${championLabel} Wins!`)
+          : `${sum.winnerName} Went Out!`;
+        const scoresEl = document.getElementById('round-summary-scores');
+        scoresEl.replaceChildren();
+        sum.breakdown.forEach((b, i) => {
+          const isWinner = b.isWinner ?? (b.id === sum.winnerId);
+          const detail = isWinner ? 'Went out (0 pts)' : `${b.roundPts} pts remaining`;
+          const playerObj = gameState.players.find(p => p.id === b.id);
+          const isOpen = openSummaryPlayerCards.has(b.id);
+
+          const card = document.createElement('div');
+          card.className = 'px-3 py-2 rounded-xl bg-emerald-900/70 border border-emerald-700/50 text-sm sm:text-base';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-2';
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0';
+          info.innerHTML = `<span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-xs text-emerald-300">${detail}</span>`;
+
+          const rightGroup = document.createElement('div');
+          rightGroup.className = 'flex items-center gap-2 shrink-0';
+
+          const totalEl = document.createElement('strong');
+          totalEl.className = 'text-amber-300';
+          totalEl.textContent = `${b.totalPts} pts`;
+
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.setAttribute('aria-expanded', String(isOpen));
+          toggleBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-950/90 hover:bg-emerald-800 border border-emerald-600/60 text-xs font-bold text-amber-300 transition';
+          toggleBtn.textContent = isOpen ? 'Hide Cards' : 'Cards Left';
+          toggleBtn.addEventListener('click', () => {
+            if (openSummaryPlayerCards.has(b.id)) openSummaryPlayerCards.delete(b.id);
+            else openSummaryPlayerCards.add(b.id);
+            renderAll();
+          });
+
+          rightGroup.append(totalEl, toggleBtn);
+          topRow.append(info, rightGroup);
+          card.appendChild(topRow);
+
+          if (isOpen) {
+            card.appendChild(buildPlayerRemainingCardsPanel(playerObj));
+          }
+
+          scoresEl.appendChild(card);
+        });
+      } else {
+        lastSummaryStatus = gameState.status;
+        summaryModal.classList.add('hidden');
+      }
+    }
+
+    function dedupeSelections(entries) {
+      const seen = new Set();
+      return entries.filter(e => {
+        const key = `${e.source}:${e.card.id}:${e.stackIndex ?? ''}`;
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      });
+    }
+
+    function collectMatchingHandCards(me, rank, excludeCardId = null) {
+      const targetRank = rankKey(rank);
+      if (targetRank === '10') return [];
+      const matches = [];
+      (me.hand || []).forEach(c => {
+        if (rankKey(c.rank) === targetRank && c.id !== excludeCardId) {
+          matches.push({ source: 'hand', card: c, stackIndex: null });
+        }
+      });
+      return matches;
+    }
+
+    function collectMatchingStackCards(me, rank, excludeKey = null) {
+      const targetRank = rankKey(rank);
+      if (targetRank === '10') return [];
+      const matches = [];
+      (me.stacks || []).forEach((st, idx) => {
+        if (st?.top && rankKey(st.top.rank) === targetRank) {
+          const key = `stackTop:${st.top.id}:${idx}`;
+          if (key !== excludeKey) matches.push({ source: 'stackTop', card: st.top, stackIndex: idx });
+        }
+      });
+      return matches;
+    }
+
+    function collectAllMatchingCards(me, rank) {
+      const targetRank = rankKey(rank);
+      if (targetRank === '10') return [];
+      return dedupeSelections([
+        ...collectMatchingHandCards(me, targetRank),
+        ...collectMatchingStackCards(me, targetRank)
+      ]);
+    }
+
+    function getLockedAnchorEntry(me) {
+      if (!lockedSelection) return null;
+      const existing = selectedCards.find(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex));
+      if (existing) return existing;
+      const st = me.stacks[lockedSelection.stackIndex];
+      if (!st) return null;
+      if (lockedSelection.source === 'stackTop' && st.top?.id === lockedSelection.cardId) return { source: 'stackTop', card: st.top, stackIndex: lockedSelection.stackIndex };
+      return null;
+    }
+
+    async function flipAndLockMysteryStack(stackIndex) {
+      if (!gameState || gameState.status !== 'playing') return;
+      const me = getMyPlayer();
+      const myIdx = gameState.players.findIndex(p => p.id === me?.id);
+      if (!me || myIdx === -1 || gameState.turnIndex !== myIdx) return;
+      if (gameState.flipHold && gameState.flipHold.playerId !== me.id) return;
+      if (lockedSelection) { showStackError('Locked stack card must be played.'); return; }
+
+      const st = me.stacks[stackIndex];
+      if (!st || st.top || !st.bottom) return;
+
+      const nextState = structuredClone(gameState);
+      const nextMe = nextState.players[myIdx];
+      const nextSlot = nextMe.stacks[stackIndex];
+      const flippedCard = nextSlot.bottom;
+      nextSlot.top = flippedCard;
+      nextSlot.bottom = null;
+      nextState.flipHold = { playerId: me.id, stackIndex, rank: flippedCard.rank };
+
+      lockedSelection = { source: 'stackTop', cardId: flippedCard.id, stackIndex };
+      activeSelectionRank = rankKey(flippedCard.rank);
+      const anchor = { source: 'stackTop', card: flippedCard, stackIndex };
+      const matchingStacks = collectMatchingStackCards(nextMe, flippedCard.rank, `stackTop:${flippedCard.id}:${stackIndex}`);
+      const matchingHand = collectMatchingHandCards(nextMe, flippedCard.rank);
+      selectedCards = dedupeSelections([anchor, ...matchingStacks, ...matchingHand]);
+
+      playSound('card');
+      await commitGameState(nextState);
+      showStackError(`Flipped over ${flippedCard.rank}${flippedCard.suit}!`);
+      scheduleBotIfNeeded();
+    }
+
+    function toggleSelectCard(source, card, stackIndex = null) {
+      const me = getMyPlayer();
+      if (!me || !card) return;
+      if (gameState?.flipHold && gameState.flipHold.playerId !== me.id) return;
+      const normIdx = stackIndex ?? null;
+      const cardRank = rankKey(card.rank);
+      const idx = selectedCards.findIndex(sc => sc.source === source && sc.card.id === card.id && (sc.stackIndex ?? null) === normIdx);
+
+      if (isLockedCard(source, card.id, normIdx)) {
+        showStackError('Locked stack card must be played.');
+        return;
+      }
+
+      if (lockedSelection) {
+        const anchorEntry = getLockedAnchorEntry(me);
+        const anchorRank = rankKey(anchorEntry?.card?.rank);
+        if (anchorRank === '10') {
+          showStackError('Locked 10 must be played alone.');
+          return;
+        }
+        if ((source !== 'hand' && source !== 'stackTop') || cardRank !== anchorRank) {
+          showStackError(`Only matching ${anchorRank}s from your hand or stacks can be selected or deselected with this stack card.`);
+          return;
+        }
+        if (idx !== -1) selectedCards.splice(idx, 1);
+        else selectedCards.push({ source, card, stackIndex: normIdx });
+        if (anchorEntry && !selectedCards.some(sc => isLockedCard(sc.source, sc.card.id, sc.stackIndex))) {
+          selectedCards.unshift(anchorEntry);
+        }
+        selectedCards = dedupeSelections(selectedCards);
+        clearStackError();
+        playSound('card');
+        renderAll();
+        return;
+      }
+
+      if (source === 'stackBottom') {
+        flipAndLockMysteryStack(normIdx);
+        return;
+      }
+
+      if (source === 'stackTop' && idx !== -1 && activeSelectionRank === cardRank) {
+        selectedCards.splice(idx, 1);
+        activeSelectionRank = selectedCards.length ? cardRank : null;
+        clearStackError();
+        playSound('card');
+        renderAll();
+        return;
+      }
+
+      if (source === 'stackTop') {
+        lockedSelection = { source, cardId: card.id, stackIndex: normIdx };
+        activeSelectionRank = cardRank;
+        const anchor = { source, card, stackIndex: normIdx };
+        const matchingStacks = collectMatchingStackCards(me, cardRank, `${source}:${card.id}:${normIdx}`);
+        const matchingHand = collectMatchingHandCards(me, cardRank);
+        selectedCards = dedupeSelections([anchor, ...matchingStacks, ...matchingHand]);
+        clearStackError();
+        playSound('card');
+        renderAll();
+        return;
+      }
+
+      if (cardRank === '10') {
+        const isAlreadyOnlyTen = selectedCards.length === 1 && idx !== -1;
+        selectedCards = isAlreadyOnlyTen ? [] : [{ source: 'hand', card, stackIndex: normIdx }];
+        activeSelectionRank = selectedCards.length ? '10' : null;
+        clearStackError();
+        playSound('card');
+        renderAll();
+        return;
+      }
+
+      if (activeSelectionRank && activeSelectionRank !== cardRank) {
+        selectedCards = collectAllMatchingCards(me, cardRank);
+        activeSelectionRank = selectedCards.length ? cardRank : null;
+        clearStackError();
+        playSound('card');
+        renderAll();
+        return;
+      }
+
+      if (idx !== -1) {
+        selectedCards.splice(idx, 1);
+        activeSelectionRank = selectedCards.length ? cardRank : null;
+      } else {
+        selectedCards = collectAllMatchingCards(me, cardRank);
+        activeSelectionRank = cardRank;
+      }
+
+      clearStackError();
+      playSound('card');
+      renderAll();
+    }
+
+    const pileAnchor = document.getElementById('center-pile-hover-anchor');
+    const pilePopover = document.getElementById('pile-hover-popover');
+    pileAnchor.addEventListener('mouseenter', showPilePopover);
+    pileAnchor.addEventListener('mouseleave', scheduleHidePilePopover);
+    pilePopover.addEventListener('mouseenter', showPilePopover);
+    pilePopover.addEventListener('mouseleave', scheduleHidePilePopover);
+
+    const historyAnchor = document.getElementById('play-history-hover-anchor');
+    const historyPopover = document.getElementById('play-history-popover');
+    historyAnchor.addEventListener('mouseenter', showPlayHistoryPopover);
+    historyAnchor.addEventListener('mouseleave', scheduleHidePlayHistoryPopover);
+    historyPopover.addEventListener('mouseenter', showPlayHistoryPopover);
+    historyPopover.addEventListener('mouseleave', scheduleHidePlayHistoryPopover);
+
+    document.getElementById('round-summary-history-btn').addEventListener('click', () => {
+      roundSummaryHistoryOpen = !roundSummaryHistoryOpen;
+      renderRoundSummaryHistory();
+    });
+
+    document.getElementById('player-name-input').addEventListener('input', (e) => {
+      if (e.target.value.trim()) setNameError(false);
+    });
+
+    document.getElementById('start-solo-btn').addEventListener('click', () => {
+      const name = requirePlayerName();
+      if (!name) return;
+      clearBotTimer();
+      isExecutingTurn = false;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
+      const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
+      mode = 'solo'; myId = 'local-player'; roomCode = null;
+      const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
+      gameState = dealNewRound(players, 1, players.length);
+      selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
+      renderAll(); armBotWatchdog(); scheduleBotIfNeeded();
+    });
+
+    const createBtn = document.getElementById('create-room-btn');
+    createBtn.addEventListener('click', async () => {
+      const name = requirePlayerName();
+      if (!name) return;
+      stopBotWatchdog();
+      const prev = createBtn.textContent; createBtn.disabled = true; createBtn.textContent = 'Creating...';
+      try {
+        const user = await ensureAuth();
+        const { db, fsMod } = await loadFirebase();
+        const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10);
+        const code = generateRoomCode();
+        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [] };
+        await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
+        mode = 'online'; myId = user.uid; roomCode = code;
+        if (roomUnsub) roomUnsub();
+        roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => { if (snap.exists()) { gameState = snap.data(); renderAll(); } });
+        showToast(`Room ${code} created!`, 'amber');
+      } catch (err) {
+        console.error('Create room error:', err);
+        showToast(err?.code ? `${err.code}: ${err.message}` : (err?.message || 'Create room failed'), 'rose');
+      } finally { createBtn.disabled = false; createBtn.textContent = prev; }
+    });
+
+    document.getElementById('join-room-btn').addEventListener('click', async () => {
+      const name = requirePlayerName();
+      if (!name) return;
+      stopBotWatchdog();
+      const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+      if (!code) { showToast('Enter a room code', 'rose'); return; }
+      try {
+        const user = await ensureAuth();
+        const { db, fsMod } = await loadFirebase();
+        const ref = fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code);
+        const snap = await fsMod.getDoc(ref);
+        if (!snap.exists()) { showToast('Room not found', 'rose'); return; }
+        const data = snap.data();
+        if (!data.players.some(p => p.id === user.uid)) { data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }); await fsMod.updateDoc(ref, { players: data.players }); }
+        mode = 'online'; myId = user.uid; roomCode = code;
+        if (roomUnsub) roomUnsub();
+        roomUnsub = fsMod.onSnapshot(ref, (s) => { if (s.exists()) { gameState = s.data(); renderAll(); } });
+      } catch (err) { showToast(err?.message || 'Join failed', 'rose'); }
+    });
+
+    document.getElementById('lobby-bot-speed-select').addEventListener('change', (e) => { botSpeedMs = parseInt(e.target.value, 10) || 2000; document.getElementById('topbar-bot-speed-select').value = String(botSpeedMs); });
+    document.getElementById('topbar-bot-speed-select').addEventListener('change', (e) => { botSpeedMs = parseInt(e.target.value, 10) || 2000; document.getElementById('lobby-bot-speed-select').value = String(botSpeedMs); scheduleBotIfNeeded(); });
+    document.getElementById('lobby-sound-on-btn').addEventListener('click', () => setSoundEnabled(true));
+    document.getElementById('lobby-sound-off-btn').addEventListener('click', () => setSoundEnabled(false));
+    document.getElementById('sound-toggle-btn').addEventListener('click', () => setSoundEnabled(!soundEnabled));
+    document.getElementById('play-selected-btn').addEventListener('click', () => { const me = getMyPlayer(); if (selectedCards.length && me) executePlay(gameState.players.findIndex(p => p.id === me.id), selectedCards.map(s => s.card), selectedCards.map(s => ({ source: s.source, cardId: s.card.id, stackIndex: s.stackIndex }))); });
+    document.getElementById('start-online-game-btn').addEventListener('click', () => {
+      if (!gameState || gameState.players.length < (gameState.maxPlayers || 2)) return;
+      commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers));
+    });
+    document.getElementById('next-round-btn').addEventListener('click', async () => {
+      if (!gameState) return;
+      clearBotTimer();
+      isExecutingTurn = false;
+      botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
+      selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
+      const isReset = gameState.status === 'gameover';
+      const starterId = isReset ? null : (gameState.roundSummary?.winnerId || null);
+      await commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers, starterId));
+      if (mode === 'solo') armBotWatchdog();
+      scheduleBotIfNeeded();
+    });
+    const leaveLobby = () => { clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear(); if (roomUnsub) { roomUnsub(); roomUnsub = null; } gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError(); pilePopover.classList.add('hidden'); historyPopover.classList.add('hidden'); setNameError(false); document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden'); };
+    ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
+    document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
+    document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
+    ['rules-btn', 'lobby-rules-btn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('rules-modal').classList.remove('hidden')));
+    document.getElementById('close-rules-btn').addEventListener('click', () => document.getElementById('rules-modal').classList.add('hidden'));
+    const copyCode = () => { if (!roomCode) return; navigator.clipboard?.writeText(roomCode).catch(() => {}); showToast(`Copied ${roomCode}`, 'amber'); };
+    document.getElementById('copy-room-btn').addEventListener('click', copyCode);
+    document.getElementById('waiting-copy-btn').addEventListener('click', copyCode);
+  </script>
+</body>
+</html>
