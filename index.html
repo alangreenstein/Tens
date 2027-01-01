@@ -570,14 +570,14 @@
   <div id="rules-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto scrollbar-thin">
       <div class="flex items-start justify-between gap-3">
-        <div>
-          <h3 class="font-display text-2xl sm:text-3xl font-bold text-white leading-tight">Tens Card Game Rules</h3>
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85 mt-0.5">ver. 6.3012.02</div>
+        <div class="space-y-1">
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.00</div>
+          <h3 class="font-display text-xl sm:text-2xl font-bold text-amber-300 leading-tight">Programmed by Alan Greenstein. Thanks for Playing.</h3>
+          <h4 class="font-display text-lg sm:text-xl font-bold text-white leading-tight">Tens Card Game Rules</h4>
         </div>
         <button id="close-rules-btn" type="button" class="w-10 h-10 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
       </div>
       <div class="space-y-3 text-sm sm:text-base text-emerald-100 leading-relaxed">
-        <div><h4 class="font-bold text-amber-300">Programmed by Alan Greenstein. Thanks for Playing.</h4></div>
         <div><h4 class="font-bold text-amber-300">Setup</h4><p>Each player is dealt 19 cards. 4 stacks of 2 cards are made (bottom face-down Mystery card, top face-up). The remaining 11 cards form your hand.</p></div>
         <div><h4 class="font-bold text-amber-300">Playing Cards</h4><p>First play in a round: play 1 or more cards of the <strong>same rank</strong> from your hand and/or face-up stacks. On subsequent turns, you must play a rank <strong>equal to or lower</strong> than the pile (A &lt; 2–9 &lt; J &lt; Q &lt; K).</p></div>
         <div><h4 class="font-bold text-amber-300">Voiding the Pile</h4><p>Playing a <strong>single 10</strong> immediately voids the pile and lets you go again! (Only <strong>one 10</strong> may be played per turn.) Adding cards that result in <strong>4 or more of the same card</strong> stacked in the pile also voids the pile and lets you go again.</p></div>
@@ -732,6 +732,7 @@
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null;
     let lastSummaryStatus = null;
+    let lastObservedPlaySeq = 0;
 
     function setSoundEnabled(enabled) {
       soundEnabled = Boolean(enabled);
@@ -744,6 +745,12 @@
         offBtn.setAttribute('aria-pressed', String(!soundEnabled));
         onBtn.className = soundEnabled ? `${baseBtnClass} bg-amber-400 text-emerald-950 shadow` : `${baseBtnClass} text-emerald-200 hover:text-white`;
         offBtn.className = !soundEnabled ? `${baseBtnClass} bg-rose-500 text-white shadow` : `${baseBtnClass} text-emerald-200 hover:text-white`;
+      }
+      if (soundEnabled) {
+        try {
+          if (!audioCtx) audioCtx = new AudioCtx();
+          if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        } catch (_) {}
       }
     }
 
@@ -772,6 +779,16 @@
         else if (type === 'pickup') { osc.type = 'sawtooth'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(110, now + 0.16); gain.gain.setValueAtTime(0.1, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18); osc.start(now); osc.stop(now + 0.2); }
         else if (type === 'turnEnd') { osc.type = 'sine'; osc.frequency.setValueAtTime(660, now + 0.06); osc.frequency.exponentialRampToValueAtTime(495, now + 0.17); gain.gain.setValueAtTime(0.001, now + 0.06); gain.gain.exponentialRampToValueAtTime(0.08, now + 0.08); gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18); osc.start(now + 0.06); osc.stop(now + 0.19); }
       } catch (_) {}
+    }
+
+    function playRemotePlaySound(state, prevSeq) {
+      if (!state?.lastPlayEvent || state.lastPlayEvent.seq <= prevSeq) return;
+      const evt = state.lastPlayEvent;
+      if (evt.actorId === myId) return;
+      if (evt.soundType === 'void') playSound('void');
+      else if (evt.soundType === 'pickup') playSound('pickup');
+      else playSound('card');
+      playSound('turnEnd');
     }
 
     const SUITS = ['♠', '♥', '♦', '♣'];
@@ -811,6 +828,23 @@
     let isExecutingTurn = false, botRetryKey = null, botRetryCount = 0, botWatchdog = null, flipHoldSince = null;
     let pileHoverHideTimer = null, historyHoverHideTimer = null, roundSummaryHistoryOpen = false, openSummaryPlayerCards = new Set();
 
+    function isPickupPlayText(text) {
+      return typeof text === 'string' && text.includes(' took pile (');
+    }
+    function escapeHtml(text) {
+      return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    function formatPlayEntryHtml(entry) {
+      const safe = escapeHtml(entry);
+      return isPickupPlayText(entry)
+        ? `<span class="text-rose-400 font-semibold">${safe}</span>`
+        : `<span>${safe}</span>`;
+    }
+
     function isPlayHistoryEntry(text) {
       if (!text) return false;
       if (text.startsWith('Round ') || text.includes('starts Round ')) return false;
@@ -837,7 +871,7 @@
       entries.forEach((entry, idx) => {
         const row = document.createElement('div');
         row.className = 'flex items-start gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs';
-        row.innerHTML = `<span class="font-extrabold text-amber-300 shrink-0 w-5">${idx + 1}.</span><span class="text-emerald-100 break-words">${entry}</span>`;
+        row.innerHTML = `<span class="font-extrabold text-amber-300 shrink-0 w-5">${idx + 1}.</span><span class="text-emerald-100 break-words">${formatPlayEntryHtml(entry)}</span>`;
         listEl.appendChild(row);
       });
     }
@@ -941,13 +975,14 @@
       return {
         status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex, flipHold: null, pile: [], lastPlayedRank: null, sameCardCount: 0,
         lastAction: roundNum > 1 ? `${players[startIndex].name} won the last round and starts Round ${roundNum}!` : `${players[startIndex].name} starts Round ${roundNum}!`,
-        previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], roundSummary: null, gameWinner: null
+        previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: gameState?.playSeq || 0, lastPlayEvent: null, roundSummary: null, gameWinner: null
       };
     }
 
     async function commitGameState(state) {
       gameState = state;
       flipHoldSince = state?.flipHold ? (flipHoldSince || Date.now()) : null;
+      if (state?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, state.lastPlayEvent.seq);
       renderAll();
       if (mode === 'online' && roomCode) {
         const { db, fsMod } = await loadFirebase();
@@ -982,12 +1017,16 @@
         const isHigherThanPile = Boolean(prevTopRank) && playedRank !== '10' && !isSameRank && (RANK_VALUE[playedRank] ?? 0) > (RANK_VALUE[prevTopRank] ?? 0);
         const playedLabel = playedCards.length === 1 ? `1× ${playedCards[0].rank}${playedCards[0].suit}` : `${playedCards.length}× ${playedRank}`;
 
-        let goAgain = false, voided = false, pickedUp = false;
+        let goAgain = false, voided = false, pickedUp = false, soundType = 'card';
         const playedPts = pilePoints(playedCards);
-        if (playedRank === '10') { state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0; voided = true; goAgain = true; recordPlayAction(state, `${player.name} played a 10 — VOIDED!`); playSound('void'); }
-        else if (!isHigherThanPile && totalRankCount >= 4) { state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0; voided = true; goAgain = true; recordPlayAction(state, `${player.name} played ${playedLabel} and voided the pile with ${totalRankCount}× ${playedRank}!`); playSound('void'); }
-        else if (isHigherThanPile) { const takenPts = pilePoints(state.pile), netDelta = takenPts - playedPts; player.hand = sortHand([...player.hand, ...state.pile]); state.pile = [...playedCards]; state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; pickedUp = true; recordPlayAction(state, `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netDelta >= 0 ? `+${netDelta}` : netDelta} pts).`); playSound('pickup'); }
-        else { state.pile.push(...playedCards); if (isSameRank || rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length; else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; } recordPlayAction(state, `${player.name} played ${playedCards.length}× ${playedRank}.`); playSound('card'); }
+        if (playedRank === '10') { state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0; voided = true; goAgain = true; soundType = 'void'; recordPlayAction(state, `${player.name} played a 10 — VOIDED!`); playSound('void'); }
+        else if (!isHigherThanPile && totalRankCount >= 4) { state.pile = []; state.lastPlayedRank = null; state.sameCardCount = 0; voided = true; goAgain = true; soundType = 'void'; recordPlayAction(state, `${player.name} played ${playedLabel} and voided the pile with ${totalRankCount}× ${playedRank}!`); playSound('void'); }
+        else if (isHigherThanPile) { const takenPts = pilePoints(state.pile), netDelta = takenPts - playedPts; player.hand = sortHand([...player.hand, ...state.pile]); state.pile = [...playedCards]; state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; pickedUp = true; soundType = 'pickup'; recordPlayAction(state, `${player.name} took pile (${takenPts} pts) with ${playedLabel} (net ${netDelta >= 0 ? `+${netDelta}` : netDelta} pts).`); playSound('pickup'); }
+        else { state.pile.push(...playedCards); if (isSameRank || rankKey(state.lastPlayedRank) === playedRank) state.sameCardCount = (state.sameCardCount || 0) + playedCards.length; else { state.lastPlayedRank = playedRank; state.sameCardCount = playedCards.length; } soundType = 'card'; recordPlayAction(state, `${player.name} played ${playedCards.length}× ${playedRank}.`); playSound('card'); }
+
+        const nextSeq = (state.playSeq || 0) + 1;
+        state.playSeq = nextSeq;
+        state.lastPlayEvent = { seq: nextSeq, actorId: player.id, actorName: player.name, soundType, text: state.lastAction };
 
         state.flipHold = null; flipHoldSince = null;
         if (totalPlayerCards(player) === 0) {
@@ -1139,11 +1178,21 @@
       else lockedBanner.classList.add('hidden');
 
       const historyEntries = getPlayHistoryList(gameState);
-      document.getElementById('latest-play-msg').textContent = hold && hold.playerId !== me.id ? `Waiting for ${holdOwner?.name || 'Player'}...` : (historyEntries[0] || 'Waiting for move...');
+      const latestMsgEl = document.getElementById('latest-play-msg');
+      if (hold && hold.playerId !== me.id) {
+        latestMsgEl.textContent = `Waiting for ${holdOwner?.name || 'Player'}...`;
+        latestMsgEl.className = 'font-semibold text-white break-words';
+      } else {
+        const latestText = historyEntries[0] || 'Waiting for move...';
+        latestMsgEl.textContent = latestText;
+        latestMsgEl.className = isPickupPlayText(latestText)
+          ? 'font-semibold text-rose-400 break-words'
+          : 'font-semibold text-white break-words';
+      }
       const prevListEl = document.getElementById('previous-plays-list'); prevListEl.innerHTML = '';
       const prevEntries = historyEntries.slice(1, INLINE_PREVIOUS_PLAYS + 1);
       if (!prevEntries.length) prevListEl.innerHTML = `<div class="flex items-start gap-2 text-xs"><span class="uppercase tracking-wider font-bold text-emerald-300/85 shrink-0">Previous:</span><span class="text-emerald-200/80">—</span></div>`;
-      else prevEntries.forEach((entry, idx) => { const row = document.createElement('div'); row.className = 'flex items-start gap-2 text-xs'; row.innerHTML = `<span class="uppercase tracking-wider font-bold text-emerald-300/85 shrink-0">${idx === 0 ? 'Previous:' : '2nd Prev:'}</span><span class="text-emerald-200/80 break-words">${entry}</span>`; prevListEl.appendChild(row); });
+      else prevEntries.forEach((entry, idx) => { const row = document.createElement('div'); row.className = 'flex items-start gap-2 text-xs'; row.innerHTML = `<span class="uppercase tracking-wider font-bold text-emerald-300/85 shrink-0">${idx === 0 ? 'Previous:' : '2nd Prev:'}</span><span class="${isPickupPlayText(entry) ? 'text-rose-400 font-semibold' : 'text-emerald-200/80'} break-words">${escapeHtml(entry)}</span>`; prevListEl.appendChild(row); });
       if (!document.getElementById('play-history-popover').classList.contains('hidden')) renderPlayHistoryPopover();
 
       const activeRank = gameState.lastPlayedRank || topCard?.rank || null;
@@ -1214,7 +1263,10 @@
         if (lastSummaryStatus !== summaryKey) { lastSummaryStatus = summaryKey; playSound('roundComplete'); }
         summaryModal.classList.remove('hidden');
         const sum = gameState.roundSummary;
-        document.getElementById('round-summary-latest-play').textContent = sum.latestPlay || gameState.lastAction || '—';
+        const latestSummaryText = sum.latestPlay || gameState.lastAction || '—';
+        const summaryLatestEl = document.getElementById('round-summary-latest-play');
+        summaryLatestEl.textContent = latestSummaryText;
+        summaryLatestEl.className = isPickupPlayText(latestSummaryText) ? 'font-semibold text-rose-400' : 'font-semibold text-white';
         renderRoundSummaryHistory();
         const nextBtn = document.getElementById('next-round-btn');
         if (sum.gameEnded) { document.getElementById('round-summary-badge').textContent = 'Game Over'; document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} went out, reaching 250 pts. Lowest total wins!`; nextBtn.textContent = 'Start New Game'; document.getElementById('round-summary-title').textContent = sum.champion === me.name ? 'Game Over — You Win!' : `Game Over — ${sum.champion} Wins!`; }
@@ -1297,7 +1349,7 @@
 
     document.getElementById('start-solo-btn').addEventListener('click', () => {
       const name = requirePlayerName(); if (!name) return;
-      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
+      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; lastObservedPlaySeq = 0; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
@@ -1313,11 +1365,20 @@
       try {
         const user = await ensureAuth(); const { db, fsMod } = await loadFirebase();
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10), code = generateRoomCode();
-        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [] };
+        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: 0, lastPlayEvent: null };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
-        mode = 'online'; myId = user.uid; roomCode = code;
+        mode = 'online'; myId = user.uid; roomCode = code; lastObservedPlaySeq = 0;
         if (roomUnsub) roomUnsub();
-        roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => { if (snap.exists()) { gameState = snap.data(); renderAll(); } });
+        roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => {
+          if (snap.exists()) {
+            const nextData = snap.data();
+            const prevSeq = lastObservedPlaySeq;
+            gameState = nextData;
+            if (nextData?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, nextData.lastPlayEvent.seq);
+            playRemotePlaySound(nextData, prevSeq);
+            renderAll();
+          }
+        });
         showToast(`Room ${code} created!`, 'amber');
       } catch (err) { showToast(err?.message || 'Create room failed', 'rose'); }
       finally { createBtn.disabled = false; createBtn.textContent = prev; }
@@ -1334,8 +1395,18 @@
         const data = snap.data();
         if (!data.players.some(p => p.id === user.uid)) { data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }); await fsMod.updateDoc(ref, { players: data.players }); }
         mode = 'online'; myId = user.uid; roomCode = code;
+        lastObservedPlaySeq = data?.lastPlayEvent?.seq || data?.playSeq || 0;
         if (roomUnsub) roomUnsub();
-        roomUnsub = fsMod.onSnapshot(ref, (s) => { if (s.exists()) { gameState = s.data(); renderAll(); } });
+        roomUnsub = fsMod.onSnapshot(ref, (s) => {
+          if (s.exists()) {
+            const nextData = s.data();
+            const prevSeq = lastObservedPlaySeq;
+            gameState = nextData;
+            if (nextData?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, nextData.lastPlayEvent.seq);
+            playRemotePlaySound(nextData, prevSeq);
+            renderAll();
+          }
+        });
       } catch (err) { showToast(err?.message || 'Join failed', 'rose'); }
     });
 
@@ -1355,7 +1426,7 @@
       if (mode === 'solo') armBotWatchdog(); scheduleBotIfNeeded();
     });
     const leaveLobby = () => {
-      clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
+      clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; lastObservedPlaySeq = 0; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       if (roomUnsub) { roomUnsub(); roomUnsub = null; }
       gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       hidePilePopover(); hidePlayHistoryPopover(); setNameError(false);
