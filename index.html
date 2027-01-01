@@ -309,6 +309,7 @@
       </div>
       <button id="sound-toggle-btn" type="button" title="Toggle Sound" class="min-w-[36px] min-h-[36px] px-2 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-emerald-100 text-sm transition flex items-center justify-center"><span id="sound-icon">🔊</span></button>
       <button id="scoreboard-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 border border-emerald-600/60 text-xs sm:text-sm font-semibold text-white transition">Scores</button>
+      <button id="tournament-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-xs sm:text-sm font-semibold text-amber-200 transition">Tournament <span id="topbar-games-played" class="font-extrabold text-amber-300">(0)</span></button>
       <button id="rules-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-emerald-900/80 hover:bg-emerald-800 border border-emerald-700/60 text-xs sm:text-sm font-semibold text-emerald-100 transition">Rules</button>
       <button id="leave-btn" type="button" class="min-h-[36px] px-2.5 rounded-xl bg-rose-900/70 hover:bg-rose-800 border border-rose-700/60 text-xs sm:text-sm font-semibold text-rose-100 transition">Leave</button>
     </div>
@@ -329,18 +330,25 @@
           Tens <span class="text-amber-400">Card Game</span>
         </h1>
         <p class="text-emerald-200 text-sm sm:text-base max-w-xl mx-auto">
-          Shed your hand and mystery stacks, void the pile with 10s or four-of-a-kind, and keep the lowest score under 250 points.
+          Shed your hand and mystery stacks, void the pile with 10s or four-of-a-kind, and keep the lowest score under your game target.
         </p>
       </div>
 
-      <div class="w-full max-w-2xl bg-emerald-950/75 border border-emerald-700/60 rounded-2xl p-4 shadow-xl backdrop-blur-md flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
-        <div class="flex-1 min-w-0">
+      <div class="w-full max-w-2xl bg-emerald-950/75 border border-emerald-700/60 rounded-2xl p-4 shadow-xl backdrop-blur-md flex flex-col sm:flex-row items-stretch sm:items-end gap-3 flex-wrap">
+        <div class="flex-1 min-w-[200px]">
           <label for="player-name-input" class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">
             Your Display Name <span class="text-rose-400">*</span>
           </label>
           <input id="player-name-input" type="text" maxlength="16" required aria-required="true" placeholder="Required — enter your name..."
             class="w-full min-w-0 px-4 py-2.5 rounded-xl bg-emerald-900/70 border border-emerald-600/60 text-white text-base placeholder-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-amber-400 font-semibold" />
           <p id="player-name-error" class="hidden mt-1 text-xs sm:text-sm font-semibold text-rose-300">Please enter a display name before starting or joining.</p>
+        </div>
+        <div class="w-full sm:w-36 shrink-0">
+          <label for="target-score-input" class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">
+            Game Target Pts
+          </label>
+          <input id="target-score-input" type="number" min="50" max="2000" step="10" value="250"
+            class="w-full px-3 py-2.5 rounded-xl bg-emerald-900/70 border border-emerald-600/60 text-amber-300 text-base focus:outline-none focus:ring-2 focus:ring-amber-400 font-bold" />
         </div>
         <div class="shrink-0">
           <span class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">Sound Effects</span>
@@ -443,6 +451,9 @@
           <span id="waiting-room-code" class="text-2xl sm:text-3xl font-black tracking-widest text-amber-300">——</span>
           <button id="waiting-copy-btn" type="button" class="px-3 py-1.5 min-h-[36px] rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 text-xs sm:text-sm font-semibold transition">Copy</button>
         </div>
+        <div class="text-xs sm:text-sm text-emerald-200 font-semibold">
+          Game Target: <span id="waiting-target-score" class="text-amber-300 font-extrabold">250</span> pts
+        </div>
         <div id="waiting-players-list" class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-left mt-4"></div>
         <div class="pt-4 flex flex-wrap justify-center gap-3">
           <button id="start-online-game-btn" type="button" class="min-h-[44px] px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 font-bold text-sm sm:text-base shadow-lg transition disabled:opacity-50">Deal Cards & Start</button>
@@ -462,7 +473,7 @@
             <div class="hidden sm:flex flex-col items-center justify-center w-20 h-28 rounded-xl border-2 border-dashed border-emerald-500/40 bg-emerald-950/35 text-center p-1.5">
               <span class="text-xs font-bold text-emerald-300">Decks</span>
               <span id="table-decks-count" class="text-xl font-black text-white">1</span>
-              <span class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">Target<br/>250 pts</span>
+              <span id="table-target-label" class="text-[11px] text-emerald-300/80 leading-tight mt-0.5">Target<br/>250 pts</span>
             </div>
 
             <div class="relative shrink-0" id="center-pile-hover-anchor">
@@ -560,10 +571,30 @@
   <div id="scoreboard-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Scoreboard</h3>
+        <div>
+          <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Scoreboard</h3>
+          <p id="scoreboard-target-subtitle" class="text-xs text-emerald-300 font-semibold">Game target: 250 pts</p>
+        </div>
         <button id="close-scoreboard-btn" type="button" class="w-10 h-10 rounded-full bg-emerald-800 text-white text-lg font-bold">×</button>
       </div>
       <div id="scoreboard-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin"></div>
+    </div>
+  </div>
+
+  <div id="tournament-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-emerald-950 border border-amber-400/60 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">Tournament Standings</h3>
+          <p id="tournament-games-summary" class="text-xs sm:text-sm text-amber-300 font-semibold">0 complete games played</p>
+        </div>
+        <button id="close-tournament-btn" type="button" class="w-10 h-10 rounded-full bg-emerald-800 text-white text-lg font-bold shrink-0">×</button>
+      </div>
+      <div id="tournament-list" class="space-y-2 max-h-72 overflow-y-auto scrollbar-thin"></div>
+      <div class="pt-1 flex items-center justify-between gap-2">
+        <span id="tournament-target-note" class="text-[11px] text-emerald-300/80">Updates after each complete game (250+ pts).</span>
+        <button id="reset-tournament-btn" type="button" class="px-3 py-1.5 rounded-lg bg-rose-900/75 hover:bg-rose-800 border border-rose-700/60 text-xs font-bold text-rose-100 transition">Reset Series</button>
+      </div>
     </div>
   </div>
 
@@ -571,7 +602,7 @@
     <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto scrollbar-thin">
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-1">
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.00</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.02</div>
           <h3 class="font-display text-xl sm:text-2xl font-bold text-amber-300 leading-tight">Programmed by Alan Greenstein. Thanks for Playing.</h3>
           <h4 class="font-display text-lg sm:text-xl font-bold text-white leading-tight">Tens Card Game Rules</h4>
         </div>
@@ -583,7 +614,7 @@
         <div><h4 class="font-bold text-amber-300">Voiding the Pile</h4><p>Playing a <strong>single 10</strong> immediately voids the pile and lets you go again! (Only <strong>one 10</strong> may be played per turn.) Adding cards that result in <strong>4 or more of the same card</strong> stacked in the pile also voids the pile and lets you go again.</p></div>
         <div><h4 class="font-bold text-amber-300">Playing Higher</h4><p>If you play a rank higher than the pile, you <strong>pick up all cards in the pile</strong> into your hand, and the cards you just played become the new pile.</p></div>
         <div><h4 class="font-bold text-amber-300">Mystery Cards</h4><p>Once a stack's face-up card is played, the face-down Mystery card underneath stays hidden until a later turn. Clicking it flips it face-up as your locked anchor while you select any matching cards before playing. Once a card in a stack (face up or down) is clicked, it must be played.</p></div>
-        <div><h4 class="font-bold text-amber-300">Scoring (Lowest Wins)</h4><p>When a player empties their hand and all 4 stacks, everyone else adds up their remaining cards: <strong>Ace–9 = face value</strong>, <strong>J/Q/K = 10 pts</strong>, <strong>10 = 20 pts</strong>. Game ends when someone hits 250+ points.</p></div>
+        <div><h4 class="font-bold text-amber-300">Scoring (Lowest Wins)</h4><p>When a player empties their hand and all 4 stacks, everyone else adds up their remaining cards: <strong>Ace–9 = face value</strong>, <strong>J/Q/K = 10 pts</strong>, <strong>10 = 20 pts</strong>. Game ends when someone hits the configured target score (default 250+ points).</p></div>
       </div>
     </div>
   </div>
@@ -611,6 +642,13 @@
       </div>
       <p id="round-summary-subtitle" class="text-sm sm:text-base text-emerald-200"></p>
       <div id="round-summary-scores" class="space-y-2 text-left max-h-60 overflow-y-auto round-complete-scroll pr-1"></div>
+      <div id="round-summary-tournament" class="hidden rounded-2xl bg-emerald-900/65 border border-amber-400/40 p-3 text-left space-y-1.5">
+        <div class="flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-amber-300">
+          <span>Tournament Standings</span>
+          <span id="summary-tournament-games">0 games played</span>
+        </div>
+        <div id="round-summary-tournament-list" class="space-y-1 max-h-32 overflow-y-auto round-complete-scroll pr-1 text-xs"></div>
+      </div>
       <div class="pt-2 flex flex-wrap justify-center gap-3">
         <button id="next-round-btn" type="button" class="min-h-[44px] px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 text-emerald-950 font-bold text-sm sm:text-base shadow-lg">Start Next Round</button>
         <button id="summary-leave-btn" type="button" class="min-h-[44px] px-5 py-3 rounded-xl bg-emerald-800 text-white font-semibold text-sm sm:text-base">Back to Lobby</button>
@@ -629,12 +667,26 @@
       appId: "1:1003734255388:web:9c7296f1eea68c38211cd9"
     };
 
+    const DEFAULT_TARGET_SCORE = 250;
     const STACK_ERROR_DURATION_MS = 3000;
     const TOAST_DURATION_MS = 3000;
     const INLINE_PREVIOUS_PLAYS = 2;
     const MAX_PREVIOUS_PLAYS = 10;
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
     let stackErrorTimer = null;
+
+    function getLobbyTargetScore() {
+      const input = document.getElementById('target-score-input');
+      const raw = parseInt(input?.value ?? String(DEFAULT_TARGET_SCORE), 10);
+      if (!Number.isFinite(raw) || raw < 10) return DEFAULT_TARGET_SCORE;
+      return Math.min(raw, 10000);
+    }
+
+    function getActiveTargetScore(state = gameState) {
+      const raw = parseInt(state?.targetScore ?? DEFAULT_TARGET_SCORE, 10);
+      if (!Number.isFinite(raw) || raw < 10) return DEFAULT_TARGET_SCORE;
+      return Math.min(raw, 10000);
+    }
 
     function setNameError(show) {
       const input = document.getElementById('player-name-input');
@@ -733,6 +785,7 @@
     let audioCtx = null;
     let lastSummaryStatus = null;
     let lastObservedPlaySeq = 0;
+    let lastRecordedTournamentGameKey = null;
 
     function setSoundEnabled(enabled) {
       soundEnabled = Boolean(enabled);
@@ -827,6 +880,119 @@
     let mode = 'solo', myId = 'local-player', roomCode = null, gameState = null, selectedCards = [], lockedSelection = null, activeSelectionRank = null, botTimer = null, botSpeedMs = 2000;
     let isExecutingTurn = false, botRetryKey = null, botRetryCount = 0, botWatchdog = null, flipHoldSince = null;
     let pileHoverHideTimer = null, historyHoverHideTimer = null, roundSummaryHistoryOpen = false, openSummaryPlayerCards = new Set();
+
+    function createEmptyTournament(players = []) {
+      const stand = {};
+      (players || []).forEach((p) => {
+        if (!p?.id) return;
+        stand[p.id] = { id: p.id, name: p.name, gamesPlayed: 0, gamesWon: 0 };
+      });
+      return { gamesPlayed: 0, standings: stand, lastGameKey: null };
+    }
+
+    function ensureTournamentState(state) {
+      if (!state) return createEmptyTournament([]);
+      if (!state.tournament || typeof state.tournament !== 'object') {
+        state.tournament = createEmptyTournament(state.players || []);
+      }
+      if (!state.tournament.standings || typeof state.tournament.standings !== 'object') {
+        state.tournament.standings = {};
+      }
+      (state.players || []).forEach((p) => {
+        if (!p?.id) return;
+        const cur = state.tournament.standings[p.id];
+        if (!cur) {
+          state.tournament.standings[p.id] = { id: p.id, name: p.name, gamesPlayed: 0, gamesWon: 0 };
+        } else {
+          cur.name = p.name;
+          cur.gamesPlayed = cur.gamesPlayed || 0;
+          cur.gamesWon = cur.gamesWon || 0;
+        }
+      });
+      state.tournament.gamesPlayed = state.tournament.gamesPlayed || 0;
+      return state.tournament;
+    }
+
+    function recordCompletedGameInTournament(state, breakdown, gameKey) {
+      const t = ensureTournamentState(state);
+      if (!Array.isArray(breakdown) || !breakdown.length) return;
+      if (t.lastGameKey === gameKey) return;
+      t.lastGameKey = gameKey;
+      t.gamesPlayed = (t.gamesPlayed || 0) + 1;
+      const minPts = Math.min(...breakdown.map((b) => b.totalPts ?? 0));
+      const winnerIds = new Set(breakdown.filter((b) => (b.totalPts ?? 0) === minPts).map((b) => b.id));
+      breakdown.forEach((b) => {
+        const entry = t.standings[b.id] || { id: b.id, name: b.name, gamesPlayed: 0, gamesWon: 0 };
+        entry.name = b.name;
+        entry.gamesPlayed = (entry.gamesPlayed || 0) + 1;
+        if (winnerIds.has(b.id)) entry.gamesWon = (entry.gamesWon || 0) + 1;
+        t.standings[b.id] = entry;
+      });
+    }
+
+    function getSortedTournamentEntries(state) {
+      const t = ensureTournamentState(state);
+      const activeIds = new Set((state?.players || []).map((p) => p.id));
+      const entries = Object.values(t.standings).filter((e) => activeIds.has(e.id) || (e.gamesPlayed || 0) > 0);
+      return entries.sort((a, b) =>
+        (b.gamesWon || 0) - (a.gamesWon || 0) ||
+        (b.gamesPlayed || 0) - (a.gamesPlayed || 0) ||
+        String(a.name).localeCompare(String(b.name))
+      );
+    }
+
+    function renderTournamentList(containerEl, state) {
+      if (!containerEl) return;
+      const entries = getSortedTournamentEntries(state);
+      if (!entries.length) {
+        containerEl.innerHTML = '<div class="px-3 py-2 rounded-xl bg-emerald-900/70 text-xs text-emerald-200/80">No tournament games recorded yet.</div>';
+        return;
+      }
+      containerEl.innerHTML = entries.map((e, i) => {
+        const gp = e.gamesPlayed || 0;
+        const gw = e.gamesWon || 0;
+        const pct = gp > 0 ? Math.round((gw / gp) * 100) : 0;
+        return `
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs sm:text-sm">
+            <div class="min-w-0">
+              <span class="font-bold text-white">${i + 1}. ${escapeHtml(e.name)}</span>
+              <span class="block text-[11px] text-emerald-300">Games Played: <strong class="text-white">${gp}</strong> • Win Rate: ${pct}%</span>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 font-extrabold text-amber-300">${gw} ${gw === 1 ? 'win' : 'wins'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateTournamentUI() {
+      const t = ensureTournamentState(gameState);
+      const gamesPlayed = t.gamesPlayed || 0;
+      const targetScore = getActiveTargetScore(gameState);
+      const topbarBadge = document.getElementById('topbar-games-played');
+      if (topbarBadge) topbarBadge.textContent = `(${gamesPlayed})`;
+      const summaryEl = document.getElementById('tournament-games-summary');
+      if (summaryEl) summaryEl.textContent = `${gamesPlayed} complete ${gamesPlayed === 1 ? 'game' : 'games'} played`;
+      const targetNote = document.getElementById('tournament-target-note');
+      if (targetNote) targetNote.textContent = `Updates after each complete game (${targetScore}+ pts).`;
+      const scoreSub = document.getElementById('scoreboard-target-subtitle');
+      if (scoreSub) scoreSub.textContent = `Game target: ${targetScore} pts`;
+      renderTournamentList(document.getElementById('tournament-list'), gameState);
+
+      const sumWrap = document.getElementById('round-summary-tournament');
+      const sumGames = document.getElementById('summary-tournament-games');
+      const sumList = document.getElementById('round-summary-tournament-list');
+      if (sumWrap && sumGames && sumList) {
+        if (gamesPlayed > 0) {
+          sumWrap.classList.remove('hidden');
+          sumGames.textContent = `${gamesPlayed} ${gamesPlayed === 1 ? 'game' : 'games'} played`;
+          renderTournamentList(sumList, gameState);
+        } else {
+          sumWrap.classList.add('hidden');
+        }
+      }
+    }
 
     function isPickupPlayText(text) {
       return typeof text === 'string' && text.includes(' took pile (');
@@ -961,7 +1127,7 @@
       return gameState.players.find(p => p.id === myId) || gameState.players.find(p => !p.isBot) || gameState.players[0];
     }
 
-    function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length, starterPlayerId = null) {
+    function dealNewRound(existingPlayers, roundNum = 1, maxPlayers = existingPlayers.length, starterPlayerId = null, existingTournament = null, targetScore = DEFAULT_TARGET_SCORE) {
       flipHoldSince = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       const numDecks = Math.max(decksNeeded(existingPlayers.length), Math.ceil((existingPlayers.length * 19) / 52));
       const deck = createShuffledDeck(numDecks); let idx = 0;
@@ -972,10 +1138,16 @@
       });
       let startIndex = Math.floor(Math.random() * players.length);
       if (roundNum > 1 && starterPlayerId) { const winnerIdx = players.findIndex(p => p.id === starterPlayerId); if (winnerIdx !== -1) startIndex = winnerIdx; }
+      const tournament = existingTournament ? structuredClone(existingTournament) : createEmptyTournament(players);
+      players.forEach((p) => {
+        if (!tournament.standings[p.id]) tournament.standings[p.id] = { id: p.id, name: p.name, gamesPlayed: 0, gamesWon: 0 };
+        else tournament.standings[p.id].name = p.name;
+      });
+      const activeTarget = getActiveTargetScore({ targetScore });
       return {
-        status: 'playing', round: roundNum, maxPlayers, decks: numDecks, players, turnIndex: startIndex, flipHold: null, pile: [], lastPlayedRank: null, sameCardCount: 0,
+        status: 'playing', round: roundNum, maxPlayers, targetScore: activeTarget, decks: numDecks, players, turnIndex: startIndex, flipHold: null, pile: [], lastPlayedRank: null, sameCardCount: 0,
         lastAction: roundNum > 1 ? `${players[startIndex].name} won the last round and starts Round ${roundNum}!` : `${players[startIndex].name} starts Round ${roundNum}!`,
-        previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: gameState?.playSeq || 0, lastPlayEvent: null, roundSummary: null, gameWinner: null
+        previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: gameState?.playSeq || 0, lastPlayEvent: null, tournament, roundSummary: null, gameWinner: null
       };
     }
 
@@ -1030,11 +1202,14 @@
 
         state.flipHold = null; flipHoldSince = null;
         if (totalPlayerCards(player) === 0) {
+          const targetScore = getActiveTargetScore(state);
           const breakdown = state.players.map(p => { const pts = playerRemainingPoints(p); p.lastRoundPoints = pts; p.score = (p.score || 0) + pts; return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score, isWinner: p.id === player.id }; }).sort((a, b) => a.totalPts - b.totalPts);
-          const gameEnded = breakdown.some(b => b.totalPts >= 250);
+          const gameEnded = breakdown.some(b => b.totalPts >= targetScore);
           const lastCard = playedCards[playedCards.length - 1] || state.pile[state.pile.length - 1] || null;
           state.status = gameEnded ? 'gameover' : 'roundover';
-          state.roundSummary = { winnerId: player.id, winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, latestPlay: state.lastAction || '—', breakdown, gameEnded, champion: gameEnded ? breakdown[0].name : null, championIsBlankYou: false };
+          const gameKey = gameEnded ? `g${(state.tournament?.gamesPlayed || 0) + 1}-r${state.round}-${player.id}-${breakdown.map(b => b.totalPts).join('-')}` : null;
+          if (gameEnded) recordCompletedGameInTournament(state, breakdown, gameKey);
+          state.roundSummary = { winnerId: player.id, winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, latestPlay: state.lastAction || '—', breakdown, gameEnded, targetScore, champion: gameEnded ? breakdown[0].name : null, championIsBlankYou: false, gameKey };
           activeSelectionRank = null;
         } else if (!goAgain) { state.turnIndex = (state.turnIndex + 1) % state.players.length; activeSelectionRank = null; }
         else activeSelectionRank = null;
@@ -1134,10 +1309,14 @@
 
     function renderAll() {
       if (!gameState) return;
+      ensureTournamentState(gameState);
+      updateTournamentUI();
+      const targetScore = getActiveTargetScore(gameState);
       const lobby = document.getElementById('lobby-screen'), waiting = document.getElementById('waiting-screen'), game = document.getElementById('game-screen'), topbar = document.getElementById('game-topbar');
       if (gameState.status === 'waiting') {
         lastSummaryStatus = 'waiting'; lobby.classList.add('hidden'); game.classList.add('hidden'); topbar.classList.add('hidden'); waiting.classList.remove('hidden');
         document.getElementById('waiting-room-code').textContent = roomCode || '—';
+        document.getElementById('waiting-target-score').textContent = String(targetScore);
         document.getElementById('waiting-players-list').innerHTML = gameState.players.map(p => `<div class="px-3 py-2 rounded-xl bg-emerald-900/80 border border-emerald-600/50 text-sm sm:text-base font-semibold text-white flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><span class="truncate">${p.name}</span></div>`).join('');
         const isHost = gameState.players[0]?.id === myId, startBtn = document.getElementById('start-online-game-btn'), needed = gameState.maxPlayers || 2, isFull = gameState.players.length >= needed;
         startBtn.disabled = !isHost || !isFull;
@@ -1169,6 +1348,7 @@
       const topCard = gameState.pile.length ? gameState.pile[gameState.pile.length - 1] : null;
       document.getElementById('topbar-pile-info').textContent = topCard ? `${topCard.rank}${topCard.suit} (${gameState.pile.length})` : 'Empty';
       document.getElementById('table-decks-count').textContent = gameState.decks;
+      document.getElementById('table-target-label').innerHTML = `Target<br/>${targetScore} pts`;
       document.getElementById('table-streak-count').textContent = `${getConsecutiveTopCount(gameState.pile)}/4`;
       document.getElementById('center-pile-badge').textContent = `${gameState.pile.length} cards • ${pilePoints(gameState.pile)} pts`;
 
@@ -1263,14 +1443,29 @@
         if (lastSummaryStatus !== summaryKey) { lastSummaryStatus = summaryKey; playSound('roundComplete'); }
         summaryModal.classList.remove('hidden');
         const sum = gameState.roundSummary;
+        const summaryTarget = sum.targetScore || targetScore;
         const latestSummaryText = sum.latestPlay || gameState.lastAction || '—';
         const summaryLatestEl = document.getElementById('round-summary-latest-play');
         summaryLatestEl.textContent = latestSummaryText;
         summaryLatestEl.className = isPickupPlayText(latestSummaryText) ? 'font-semibold text-rose-400' : 'font-semibold text-white';
         renderRoundSummaryHistory();
         const nextBtn = document.getElementById('next-round-btn');
-        if (sum.gameEnded) { document.getElementById('round-summary-badge').textContent = 'Game Over'; document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} went out, reaching 250 pts. Lowest total wins!`; nextBtn.textContent = 'Start New Game'; document.getElementById('round-summary-title').textContent = sum.champion === me.name ? 'Game Over — You Win!' : `Game Over — ${sum.champion} Wins!`; }
-        else { document.getElementById('round-summary-badge').textContent = 'Round Complete'; document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} emptied all cards.`; nextBtn.textContent = 'Start Next Round'; document.getElementById('round-summary-title').textContent = `${sum.winnerName} Went Out!`; }
+        if (sum.gameEnded) {
+          const gKey = sum.gameKey || `g${gameState.tournament?.gamesPlayed || 1}-r${gameState.round}`;
+          if (lastRecordedTournamentGameKey !== gKey) {
+            lastRecordedTournamentGameKey = gKey;
+            updateTournamentUI();
+          }
+          document.getElementById('round-summary-badge').textContent = 'Game Over';
+          document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} went out, reaching ${summaryTarget} pts. Lowest total wins!`;
+          nextBtn.textContent = 'Start New Game';
+          document.getElementById('round-summary-title').textContent = sum.champion === me.name ? 'Game Over — You Win!' : `Game Over — ${sum.champion} Wins!`;
+        } else {
+          document.getElementById('round-summary-badge').textContent = 'Round Complete';
+          document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} emptied all cards.`;
+          nextBtn.textContent = 'Start Next Round';
+          document.getElementById('round-summary-title').textContent = `${sum.winnerName} Went Out!`;
+        }
         const scoresEl = document.getElementById('round-summary-scores'); scoresEl.replaceChildren();
         sum.breakdown.forEach((b, i) => {
           const isWinner = b.isWinner ?? (b.id === sum.winnerId), playerObj = gameState.players.find(p => p.id === b.id), isOpen = openSummaryPlayerCards.has(b.id);
@@ -1349,11 +1544,12 @@
 
     document.getElementById('start-solo-btn').addEventListener('click', () => {
       const name = requirePlayerName(); if (!name) return;
-      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; lastObservedPlaySeq = 0; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
+      clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; lastObservedPlaySeq = 0; lastRecordedTournamentGameKey = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       const botCount = parseInt(document.getElementById('bot-count-select').value, 10);
+      const targetScore = getLobbyTargetScore();
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
-      gameState = dealNewRound(players, 1, players.length);
+      gameState = dealNewRound(players, 1, players.length, null, createEmptyTournament(players), targetScore);
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       renderAll(); armBotWatchdog(); scheduleBotIfNeeded();
     });
@@ -1365,9 +1561,11 @@
       try {
         const user = await ensureAuth(); const { db, fsMod } = await loadFirebase();
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10), code = generateRoomCode();
-        const state = { status: 'waiting', round: 1, maxPlayers, players: [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }], pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: 0, lastPlayEvent: null };
+        const targetScore = getLobbyTargetScore();
+        const players = [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }];
+        const state = { status: 'waiting', round: 1, maxPlayers, targetScore, players, pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: 0, lastPlayEvent: null, tournament: createEmptyTournament(players) };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
-        mode = 'online'; myId = user.uid; roomCode = code; lastObservedPlaySeq = 0;
+        mode = 'online'; myId = user.uid; roomCode = code; lastObservedPlaySeq = 0; lastRecordedTournamentGameKey = null;
         if (roomUnsub) roomUnsub();
         roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => {
           if (snap.exists()) {
@@ -1379,7 +1577,7 @@
             renderAll();
           }
         });
-        showToast(`Room ${code} created!`, 'amber');
+        showToast(`Room ${code} created (${targetScore} pts)!`, 'amber');
       } catch (err) { showToast(err?.message || 'Create room failed', 'rose'); }
       finally { createBtn.disabled = false; createBtn.textContent = prev; }
     });
@@ -1393,7 +1591,12 @@
         const ref = fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), snap = await fsMod.getDoc(ref);
         if (!snap.exists()) { showToast('Room not found', 'rose'); return; }
         const data = snap.data();
-        if (!data.players.some(p => p.id === user.uid)) { data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }); await fsMod.updateDoc(ref, { players: data.players }); }
+        if (!data.players.some(p => p.id === user.uid)) {
+          data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] });
+          const t = ensureTournamentState(data);
+          t.standings[user.uid] = t.standings[user.uid] || { id: user.uid, name, gamesPlayed: 0, gamesWon: 0 };
+          await fsMod.updateDoc(ref, { players: data.players, tournament: t });
+        }
         mode = 'online'; myId = user.uid; roomCode = code;
         lastObservedPlaySeq = data?.lastPlayEvent?.seq || data?.playSeq || 0;
         if (roomUnsub) roomUnsub();
@@ -1416,17 +1619,25 @@
     document.getElementById('lobby-sound-off-btn').addEventListener('click', () => setSoundEnabled(false));
     document.getElementById('sound-toggle-btn').addEventListener('click', () => setSoundEnabled(!soundEnabled));
     document.getElementById('play-selected-btn').addEventListener('click', () => { const me = getMyPlayer(); if (selectedCards.length && me) executePlay(gameState.players.findIndex(p => p.id === me.id), selectedCards.map(s => s.card), selectedCards.map(s => ({ source: s.source, cardId: s.card.id, stackIndex: s.stackIndex }))); });
-    document.getElementById('start-online-game-btn').addEventListener('click', () => { if (gameState && gameState.players.length >= (gameState.maxPlayers || 2)) commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers)); });
+    document.getElementById('start-online-game-btn').addEventListener('click', () => { if (gameState && gameState.players.length >= (gameState.maxPlayers || 2)) commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers, null, ensureTournamentState(gameState), getActiveTargetScore(gameState))); });
     document.getElementById('next-round-btn').addEventListener('click', async () => {
       if (!gameState) return;
       clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       const isReset = gameState.status === 'gameover';
-      await commitGameState(dealNewRound(gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })), isReset ? 1 : gameState.round + 1, gameState.maxPlayers, isReset ? null : (gameState.roundSummary?.winnerId || null)));
+      const tournament = ensureTournamentState(gameState);
+      await commitGameState(dealNewRound(
+        gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })),
+        isReset ? 1 : gameState.round + 1,
+        gameState.maxPlayers,
+        isReset ? null : (gameState.roundSummary?.winnerId || null),
+        tournament,
+        getActiveTargetScore(gameState)
+      ));
       if (mode === 'solo') armBotWatchdog(); scheduleBotIfNeeded();
     });
     const leaveLobby = () => {
-      clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; lastObservedPlaySeq = 0; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
+      clearBotTimer(); stopBotWatchdog(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; lastObservedPlaySeq = 0; lastRecordedTournamentGameKey = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       if (roomUnsub) { roomUnsub(); roomUnsub = null; }
       gameState = null; roomCode = null; selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       hidePilePopover(); hidePlayHistoryPopover(); setNameError(false);
@@ -1434,8 +1645,18 @@
       document.querySelector('main').scrollTop = 0;
     };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
-    document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
+    document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; updateTournamentUI(); document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
+    document.getElementById('tournament-btn').addEventListener('click', () => { if (!gameState) return; updateTournamentUI(); document.getElementById('tournament-modal').classList.remove('hidden'); });
+    document.getElementById('close-tournament-btn').addEventListener('click', () => document.getElementById('tournament-modal').classList.add('hidden'));
+    document.getElementById('reset-tournament-btn').addEventListener('click', async () => {
+      if (!gameState) return;
+      const nextState = structuredClone(gameState);
+      nextState.tournament = createEmptyTournament(nextState.players);
+      lastRecordedTournamentGameKey = null;
+      await commitGameState(nextState);
+      showToast('Tournament standings reset.', 'amber');
+    });
     ['rules-btn', 'lobby-rules-btn'].forEach(id => document.getElementById(id).addEventListener('click', () => document.getElementById('rules-modal').classList.remove('hidden')));
     document.getElementById('close-rules-btn').addEventListener('click', () => document.getElementById('rules-modal').classList.add('hidden'));
     const copyCode = () => { if (!roomCode) return; navigator.clipboard?.writeText(roomCode).catch(() => {}); showToast(`Copied ${roomCode}`, 'amber'); };
