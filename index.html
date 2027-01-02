@@ -347,7 +347,7 @@
           <label for="target-score-input" class="block text-xs sm:text-sm font-semibold uppercase tracking-wider text-emerald-300 mb-1">
             Game Target Pts
           </label>
-          <input id="target-score-input" type="number" min="50" max="2000" step="10" value="250"
+          <input id="target-score-input" type="number" min="10" max="10000" step="10" value="250"
             class="w-full px-3 py-2.5 rounded-xl bg-emerald-900/70 border border-emerald-600/60 text-amber-300 text-base focus:outline-none focus:ring-2 focus:ring-amber-400 font-bold" />
         </div>
         <div class="shrink-0">
@@ -602,7 +602,7 @@
     <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto scrollbar-thin">
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-1">
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.02</div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.05/div>
           <h3 class="font-display text-xl sm:text-2xl font-bold text-amber-300 leading-tight">Programmed by Alan Greenstein. Thanks for Playing.</h3>
           <h4 class="font-display text-lg sm:text-xl font-bold text-white leading-tight">Tens Card Game Rules</h4>
         </div>
@@ -873,7 +873,7 @@
       for (let i = pile.length - 1; i >= 0 && rankKey(pile[i].rank) === topRank; i--) count++;
       return count;
     }
-    const totalPlayerCards = (p) => p.hand.length + p.stacks.reduce((s, st) => s + (st.top ? 1 : 0) + (st.bottom ? 1 : 0), 0);
+    const totalPlayerCards = (p) => (p.hand?.length || 0) + (p.stacks || []).reduce((s, st) => s + (st.top ? 1 : 0) + (st.bottom ? 1 : 0), 0);
     const playerHandPoints = (p) => (p.hand || []).reduce((s, c) => s + cardPoints(c), 0);
     const playerRemainingPoints = (p) => playerHandPoints(p) + (p.stacks || []).reduce((s, st) => s + cardPoints(st?.top), 0);
 
@@ -905,27 +905,57 @@
           state.tournament.standings[p.id] = { id: p.id, name: p.name, gamesPlayed: 0, gamesWon: 0 };
         } else {
           cur.name = p.name;
-          cur.gamesPlayed = cur.gamesPlayed || 0;
-          cur.gamesWon = cur.gamesWon || 0;
+          cur.gamesPlayed = Number(cur.gamesPlayed) || 0;
+          cur.gamesWon = Number(cur.gamesWon) || 0;
         }
       });
-      state.tournament.gamesPlayed = state.tournament.gamesPlayed || 0;
+      state.tournament.gamesPlayed = Number(state.tournament.gamesPlayed) || 0;
       return state.tournament;
+    }
+
+    function mergeTournamentStates(localT, remoteT, players = []) {
+      const a = localT && typeof localT === 'object' ? localT : createEmptyTournament(players);
+      const b = remoteT && typeof remoteT === 'object' ? remoteT : createEmptyTournament(players);
+      const base = (Number(b.gamesPlayed) || 0) >= (Number(a.gamesPlayed) || 0) ? b : a;
+      const other = base === b ? a : b;
+      const mergedStandings = {};
+      const allIds = new Set([
+        ...(players || []).map(p => p?.id).filter(Boolean),
+        ...Object.keys(a.standings || {}),
+        ...Object.keys(b.standings || {})
+      ]);
+      allIds.forEach((id) => {
+        const pName = (players || []).find(p => p?.id === id)?.name;
+        const sa = a.standings?.[id] || { id, name: pName || id, gamesPlayed: 0, gamesWon: 0 };
+        const sb = b.standings?.[id] || { id, name: pName || id, gamesPlayed: 0, gamesWon: 0 };
+        const chosen = (Number(sb.gamesPlayed) || 0) >= (Number(sa.gamesPlayed) || 0) ? sb : sa;
+        mergedStandings[id] = {
+          id,
+          name: pName || chosen.name || sa.name || sb.name || id,
+          gamesPlayed: Math.max(Number(sa.gamesPlayed) || 0, Number(sb.gamesPlayed) || 0),
+          gamesWon: Math.max(Number(sa.gamesWon) || 0, Number(sb.gamesWon) || 0)
+        };
+      });
+      return {
+        gamesPlayed: Math.max(Number(a.gamesPlayed) || 0, Number(b.gamesPlayed) || 0),
+        standings: mergedStandings,
+        lastGameKey: base.lastGameKey || other.lastGameKey || null
+      };
     }
 
     function recordCompletedGameInTournament(state, breakdown, gameKey) {
       const t = ensureTournamentState(state);
       if (!Array.isArray(breakdown) || !breakdown.length) return;
-      if (t.lastGameKey === gameKey) return;
-      t.lastGameKey = gameKey;
-      t.gamesPlayed = (t.gamesPlayed || 0) + 1;
-      const minPts = Math.min(...breakdown.map((b) => b.totalPts ?? 0));
-      const winnerIds = new Set(breakdown.filter((b) => (b.totalPts ?? 0) === minPts).map((b) => b.id));
+      if (gameKey && t.lastGameKey === gameKey) return;
+      if (gameKey) t.lastGameKey = gameKey;
+      t.gamesPlayed = (Number(t.gamesPlayed) || 0) + 1;
+      const minPts = Math.min(...breakdown.map((b) => Number(b.totalPts) || 0));
+      const winnerIds = new Set(breakdown.filter((b) => (Number(b.totalPts) || 0) === minPts).map((b) => b.id));
       breakdown.forEach((b) => {
         const entry = t.standings[b.id] || { id: b.id, name: b.name, gamesPlayed: 0, gamesWon: 0 };
         entry.name = b.name;
-        entry.gamesPlayed = (entry.gamesPlayed || 0) + 1;
-        if (winnerIds.has(b.id)) entry.gamesWon = (entry.gamesWon || 0) + 1;
+        entry.gamesPlayed = (Number(entry.gamesPlayed) || 0) + 1;
+        if (winnerIds.has(b.id)) entry.gamesWon = (Number(entry.gamesWon) || 0) + 1;
         t.standings[b.id] = entry;
       });
     }
@@ -933,10 +963,10 @@
     function getSortedTournamentEntries(state) {
       const t = ensureTournamentState(state);
       const activeIds = new Set((state?.players || []).map((p) => p.id));
-      const entries = Object.values(t.standings).filter((e) => activeIds.has(e.id) || (e.gamesPlayed || 0) > 0);
+      const entries = Object.values(t.standings).filter((e) => activeIds.has(e.id) || (Number(e.gamesPlayed) || 0) > 0);
       return entries.sort((a, b) =>
-        (b.gamesWon || 0) - (a.gamesWon || 0) ||
-        (b.gamesPlayed || 0) - (a.gamesPlayed || 0) ||
+        (Number(b.gamesWon) || 0) - (Number(a.gamesWon) || 0) ||
+        (Number(b.gamesPlayed) || 0) - (Number(a.gamesPlayed) || 0) ||
         String(a.name).localeCompare(String(b.name))
       );
     }
@@ -949,8 +979,8 @@
         return;
       }
       containerEl.innerHTML = entries.map((e, i) => {
-        const gp = e.gamesPlayed || 0;
-        const gw = e.gamesWon || 0;
+        const gp = Number(e.gamesPlayed) || 0;
+        const gw = Number(e.gamesWon) || 0;
         const pct = gp > 0 ? Math.round((gw / gp) * 100) : 0;
         return `
           <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-emerald-900/75 border border-emerald-700/50 text-xs sm:text-sm">
@@ -968,7 +998,7 @@
 
     function updateTournamentUI() {
       const t = ensureTournamentState(gameState);
-      const gamesPlayed = t.gamesPlayed || 0;
+      const gamesPlayed = Number(t.gamesPlayed) || 0;
       const targetScore = getActiveTargetScore(gameState);
       const topbarBadge = document.getElementById('topbar-games-played');
       if (topbarBadge) topbarBadge.textContent = `(${gamesPlayed})`;
@@ -984,7 +1014,7 @@
       const sumGames = document.getElementById('summary-tournament-games');
       const sumList = document.getElementById('round-summary-tournament-list');
       if (sumWrap && sumGames && sumList) {
-        if (gamesPlayed > 0) {
+        if (gamesPlayed > 0 || gameState?.status === 'gameover' || gameState?.roundSummary?.gameEnded) {
           sumWrap.classList.remove('hidden');
           sumGames.textContent = `${gamesPlayed} ${gamesPlayed === 1 ? 'game' : 'games'} played`;
           renderTournamentList(sumList, gameState);
@@ -1139,6 +1169,7 @@
       let startIndex = Math.floor(Math.random() * players.length);
       if (roundNum > 1 && starterPlayerId) { const winnerIdx = players.findIndex(p => p.id === starterPlayerId); if (winnerIdx !== -1) startIndex = winnerIdx; }
       const tournament = existingTournament ? structuredClone(existingTournament) : createEmptyTournament(players);
+      if (!tournament.standings || typeof tournament.standings !== 'object') tournament.standings = {};
       players.forEach((p) => {
         if (!tournament.standings[p.id]) tournament.standings[p.id] = { id: p.id, name: p.name, gamesPlayed: 0, gamesWon: 0 };
         else tournament.standings[p.id].name = p.name;
@@ -1151,14 +1182,34 @@
       };
     }
 
+    function normalizeIncomingRoomState(nextData, prevState) {
+      if (!nextData) return nextData;
+      const merged = structuredClone(nextData);
+      merged.targetScore = getActiveTargetScore(merged);
+      merged.tournament = mergeTournamentStates(prevState?.tournament, nextData.tournament, merged.players || []);
+      if (merged.status === 'gameover' && merged.roundSummary) {
+        const targetScore = getActiveTargetScore(merged);
+        merged.roundSummary.targetScore = targetScore;
+        if (!merged.roundSummary.gameKey) {
+          const bd = merged.roundSummary.breakdown || [];
+          merged.roundSummary.gameKey = `r${merged.round}-${merged.roundSummary.winnerId || 'win'}-${bd.map(b => b.totalPts).join('-')}`;
+        }
+        if ((Number(merged.tournament.gamesPlayed) || 0) === 0 && Array.isArray(merged.roundSummary.breakdown) && merged.roundSummary.breakdown.length) {
+          recordCompletedGameInTournament(merged, merged.roundSummary.breakdown, merged.roundSummary.gameKey);
+        }
+      }
+      return merged;
+    }
+
     async function commitGameState(state) {
-      gameState = state;
-      flipHoldSince = state?.flipHold ? (flipHoldSince || Date.now()) : null;
-      if (state?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, state.lastPlayEvent.seq);
+      const normalized = normalizeIncomingRoomState(state, gameState);
+      gameState = normalized;
+      flipHoldSince = gameState?.flipHold ? (flipHoldSince || Date.now()) : null;
+      if (gameState?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, gameState.lastPlayEvent.seq);
       renderAll();
       if (mode === 'online' && roomCode) {
         const { db, fsMod } = await loadFirebase();
-        await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode), state);
+        await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode), gameState);
       }
     }
 
@@ -1203,11 +1254,11 @@
         state.flipHold = null; flipHoldSince = null;
         if (totalPlayerCards(player) === 0) {
           const targetScore = getActiveTargetScore(state);
-          const breakdown = state.players.map(p => { const pts = playerRemainingPoints(p); p.lastRoundPoints = pts; p.score = (p.score || 0) + pts; return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score, isWinner: p.id === player.id }; }).sort((a, b) => a.totalPts - b.totalPts);
-          const gameEnded = breakdown.some(b => b.totalPts >= targetScore);
+          const breakdown = state.players.map(p => { const pts = playerRemainingPoints(p); p.lastRoundPoints = pts; p.score = (Number(p.score) || 0) + pts; return { id: p.id, name: p.name, roundPts: pts, totalPts: p.score, isWinner: p.id === player.id }; }).sort((a, b) => a.totalPts - b.totalPts);
+          const gameEnded = breakdown.some(b => (Number(b.totalPts) || 0) >= targetScore);
           const lastCard = playedCards[playedCards.length - 1] || state.pile[state.pile.length - 1] || null;
           state.status = gameEnded ? 'gameover' : 'roundover';
-          const gameKey = gameEnded ? `g${(state.tournament?.gamesPlayed || 0) + 1}-r${state.round}-${player.id}-${breakdown.map(b => b.totalPts).join('-')}` : null;
+          const gameKey = gameEnded ? `g${(Number(state.tournament?.gamesPlayed) || 0) + 1}-r${state.round}-${player.id}-${breakdown.map(b => b.totalPts).join('-')}` : null;
           if (gameEnded) recordCompletedGameInTournament(state, breakdown, gameKey);
           state.roundSummary = { winnerId: player.id, winnerName: player.name, lastCardPlayed: lastCard ? { rank: lastCard.rank, suit: lastCard.suit } : null, latestPlay: state.lastAction || '—', breakdown, gameEnded, targetScore, champion: gameEnded ? breakdown[0].name : null, championIsBlankYou: false, gameKey };
           activeSelectionRank = null;
@@ -1406,7 +1457,7 @@
       const lockedRank = lockedSelection?.source === 'stackTop' ? rankKey(lockedAnchor?.card?.rank) : null;
 
       const stacksArea = document.getElementById('my-stacks-area'); stacksArea.innerHTML = '';
-      me.stacks.forEach((st, idx) => {
+      (me.stacks || []).forEach((st, idx) => {
         const slot = document.createElement('div'); slot.className = 'relative w-[72px] sm:w-[98px] h-[98px] sm:h-[126px] rounded-xl border-2 border-dashed border-emerald-600/40 flex items-center justify-center';
         if (st.bottom && st.top) {
           const back = createCardBackEl({ disabled: true }); back.style.position = 'absolute'; back.style.top = '3px'; back.style.left = '3px'; slot.appendChild(back);
@@ -1422,7 +1473,7 @@
 
       const handArea = document.getElementById('my-hand-area'), handTrack = document.getElementById('my-hand-track'), prevCount = handTrack.children.length;
       handTrack.innerHTML = '';
-      if (!me.hand.length) { handTrack.className = 'flex items-center justify-center w-full'; handTrack.innerHTML = `<div class="text-sm text-emerald-300/80 py-4">No cards in hand</div>`; }
+      if (!(me.hand || []).length) { handTrack.className = 'flex items-center justify-center w-full'; handTrack.innerHTML = `<div class="text-sm text-emerald-300/80 py-4">No cards in hand</div>`; }
       else {
         handTrack.className = 'flex items-center gap-1.5 sm:gap-2 w-max';
         me.hand.forEach(c => { const allowed = !lockedSelection || (lockedRank && lockedRank !== '10' && rankKey(c.rank) === lockedRank); handTrack.appendChild(createCardEl(c, { selected: isSelectedCard('hand', c.id, null), disabled: !isMyTurn || !allowed, onClick: () => isMyTurn && toggleSelectCard('hand', c, null) })); });
@@ -1442,32 +1493,37 @@
         const summaryKey = `${gameState.round}:${gameState.status}`;
         if (lastSummaryStatus !== summaryKey) { lastSummaryStatus = summaryKey; playSound('roundComplete'); }
         summaryModal.classList.remove('hidden');
-        const sum = gameState.roundSummary;
-        const summaryTarget = sum.targetScore || targetScore;
+        const sum = gameState.roundSummary || { winnerId: null, winnerName: 'Winner', breakdown: [], gameEnded: gameState.status === 'gameover', targetScore };
+        const summaryTarget = getActiveTargetScore({ targetScore: sum.targetScore || targetScore });
         const latestSummaryText = sum.latestPlay || gameState.lastAction || '—';
         const summaryLatestEl = document.getElementById('round-summary-latest-play');
         summaryLatestEl.textContent = latestSummaryText;
         summaryLatestEl.className = isPickupPlayText(latestSummaryText) ? 'font-semibold text-rose-400' : 'font-semibold text-white';
         renderRoundSummaryHistory();
         const nextBtn = document.getElementById('next-round-btn');
-        if (sum.gameEnded) {
-          const gKey = sum.gameKey || `g${gameState.tournament?.gamesPlayed || 1}-r${gameState.round}`;
+        const isHost = mode !== 'online' || gameState.players[0]?.id === myId;
+        nextBtn.disabled = !isHost;
+        if (sum.gameEnded || gameState.status === 'gameover') {
+          const gKey = sum.gameKey || `g${Number(gameState.tournament?.gamesPlayed) || 1}-r${gameState.round}`;
           if (lastRecordedTournamentGameKey !== gKey) {
             lastRecordedTournamentGameKey = gKey;
             updateTournamentUI();
           }
           document.getElementById('round-summary-badge').textContent = 'Game Over';
-          document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} went out, reaching ${summaryTarget} pts. Lowest total wins!`;
-          nextBtn.textContent = 'Start New Game';
-          document.getElementById('round-summary-title').textContent = sum.champion === me.name ? 'Game Over — You Win!' : `Game Over — ${sum.champion} Wins!`;
+          const winnerScore = sum.breakdown?.find(b => b.id === sum.winnerId)?.totalPts;
+          const scoreNote = typeof winnerScore === 'number' ? `reaching ${winnerScore} pts` : `hitting ${summaryTarget} pts`;
+          document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} went out, ${scoreNote} (target: ${summaryTarget} pts). Lowest total wins!`;
+          nextBtn.textContent = isHost ? 'Start New Game' : 'Waiting for Host...';
+          const champion = sum.champion || (sum.breakdown?.[0]?.name ?? 'Winner');
+          document.getElementById('round-summary-title').textContent = champion === me.name ? 'Game Over — You Win!' : `Game Over — ${champion} Wins!`;
         } else {
           document.getElementById('round-summary-badge').textContent = 'Round Complete';
           document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} emptied all cards.`;
-          nextBtn.textContent = 'Start Next Round';
+          nextBtn.textContent = isHost ? 'Start Next Round' : 'Waiting for Host...';
           document.getElementById('round-summary-title').textContent = `${sum.winnerName} Went Out!`;
         }
         const scoresEl = document.getElementById('round-summary-scores'); scoresEl.replaceChildren();
-        sum.breakdown.forEach((b, i) => {
+        (sum.breakdown || []).forEach((b, i) => {
           const isWinner = b.isWinner ?? (b.id === sum.winnerId), playerObj = gameState.players.find(p => p.id === b.id), isOpen = openSummaryPlayerCards.has(b.id);
           const card = document.createElement('div'); card.className = 'px-3 py-2 rounded-xl bg-emerald-900/70 border border-emerald-700/50 text-sm';
           const topRow = document.createElement('div'); topRow.className = 'flex items-center justify-between gap-2';
@@ -1569,7 +1625,7 @@
         if (roomUnsub) roomUnsub();
         roomUnsub = fsMod.onSnapshot(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), (snap) => {
           if (snap.exists()) {
-            const nextData = snap.data();
+            const nextData = normalizeIncomingRoomState(snap.data(), gameState);
             const prevSeq = lastObservedPlaySeq;
             gameState = nextData;
             if (nextData?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, nextData.lastPlayEvent.seq);
@@ -1591,18 +1647,19 @@
         const ref = fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), snap = await fsMod.getDoc(ref);
         if (!snap.exists()) { showToast('Room not found', 'rose'); return; }
         const data = snap.data();
-        if (!data.players.some(p => p.id === user.uid)) {
-          data.players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] });
-          const t = ensureTournamentState(data);
-          t.standings[user.uid] = t.standings[user.uid] || { id: user.uid, name, gamesPlayed: 0, gamesWon: 0 };
-          await fsMod.updateDoc(ref, { players: data.players, tournament: t });
+        const players = Array.isArray(data.players) ? [...data.players] : [];
+        let tournament = ensureTournamentState({ ...data, players });
+        if (!players.some(p => p.id === user.uid)) {
+          players.push({ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] });
+          tournament.standings[user.uid] = tournament.standings[user.uid] || { id: user.uid, name, gamesPlayed: 0, gamesWon: 0 };
+          await fsMod.updateDoc(ref, { players, tournament });
         }
         mode = 'online'; myId = user.uid; roomCode = code;
         lastObservedPlaySeq = data?.lastPlayEvent?.seq || data?.playSeq || 0;
         if (roomUnsub) roomUnsub();
         roomUnsub = fsMod.onSnapshot(ref, (s) => {
           if (s.exists()) {
-            const nextData = s.data();
+            const nextData = normalizeIncomingRoomState(s.data(), gameState);
             const prevSeq = lastObservedPlaySeq;
             gameState = nextData;
             if (nextData?.lastPlayEvent?.seq) lastObservedPlaySeq = Math.max(lastObservedPlaySeq, nextData.lastPlayEvent.seq);
@@ -1619,16 +1676,24 @@
     document.getElementById('lobby-sound-off-btn').addEventListener('click', () => setSoundEnabled(false));
     document.getElementById('sound-toggle-btn').addEventListener('click', () => setSoundEnabled(!soundEnabled));
     document.getElementById('play-selected-btn').addEventListener('click', () => { const me = getMyPlayer(); if (selectedCards.length && me) executePlay(gameState.players.findIndex(p => p.id === me.id), selectedCards.map(s => s.card), selectedCards.map(s => ({ source: s.source, cardId: s.card.id, stackIndex: s.stackIndex }))); });
-    document.getElementById('start-online-game-btn').addEventListener('click', () => { if (gameState && gameState.players.length >= (gameState.maxPlayers || 2)) commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers, null, ensureTournamentState(gameState), getActiveTargetScore(gameState))); });
+    document.getElementById('start-online-game-btn').addEventListener('click', () => {
+      if (!gameState || gameState.players.length < (gameState.maxPlayers || 2)) return;
+      if (gameState.players[0]?.id !== myId) return;
+      commitGameState(dealNewRound(gameState.players, 1, gameState.maxPlayers, null, ensureTournamentState(gameState), getActiveTargetScore(gameState)));
+    });
     document.getElementById('next-round-btn').addEventListener('click', async () => {
       if (!gameState) return;
+      if (mode === 'online' && gameState.players[0]?.id !== myId) {
+        showToast('Only the room host can start the next game or round.', 'amber');
+        return;
+      }
       clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
-      const isReset = gameState.status === 'gameover';
+      const isReset = gameState.status === 'gameover' || Boolean(gameState.roundSummary?.gameEnded);
       const tournament = ensureTournamentState(gameState);
       await commitGameState(dealNewRound(
-        gameState.players.map(p => ({ ...p, score: isReset ? 0 : p.score })),
-        isReset ? 1 : gameState.round + 1,
+        gameState.players.map(p => ({ ...p, score: isReset ? 0 : (Number(p.score) || 0) })),
+        isReset ? 1 : (Number(gameState.round) || 1) + 1,
         gameState.maxPlayers,
         isReset ? null : (gameState.roundSummary?.winnerId || null),
         tournament,
