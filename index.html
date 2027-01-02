@@ -299,7 +299,7 @@
         <span id="topbar-pile-info" class="text-xs sm:text-base font-bold text-white">Empty</span>
       </div>
       <div id="topbar-bot-speed-wrap" class="hidden items-center gap-1 bg-emerald-900/80 border border-emerald-700/60 rounded-xl px-2 py-1">
-        <span class="text-xs sm:text-sm text-emerald-300 font-medium hidden md:inline">Bot Speed:</span>
+        <span class="text-[11px] sm:text-sm text-emerald-300 font-medium hidden md:inline">Bot Speed:</span>
         <select id="topbar-bot-speed-select" class="bg-transparent text-xs sm:text-sm font-bold text-amber-300 focus:outline-none cursor-pointer">
           <option class="bg-emerald-950 text-white" value="800">0.8s</option>
           <option class="bg-emerald-950 text-white" value="2000" selected>2.0s</option>
@@ -602,7 +602,7 @@
     <div class="bg-emerald-950 border border-emerald-600/60 rounded-3xl w-full max-w-lg p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto scrollbar-thin">
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-1">
-          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.05/div>
+          <div id="rules-version" class="text-xs font-semibold text-emerald-300/85">ver. 7.0101.10</div>
           <h3 class="font-display text-xl sm:text-2xl font-bold text-amber-300 leading-tight">Programmed by Alan Greenstein. Thanks for Playing.</h3>
           <h4 class="font-display text-lg sm:text-xl font-bold text-white leading-tight">Tens Card Game Rules</h4>
         </div>
@@ -672,6 +672,7 @@
     const TOAST_DURATION_MS = 3000;
     const INLINE_PREVIOUS_PLAYS = 2;
     const MAX_PREVIOUS_PLAYS = 10;
+    const TOURNAMENT_STORAGE_KEY = 'tens_tournament_series_v1';
     let fb = null, fbError = null, authReadyPromise = null, roomUnsub = null;
     let stackErrorTimer = null;
 
@@ -881,6 +882,29 @@
     let isExecutingTurn = false, botRetryKey = null, botRetryCount = 0, botWatchdog = null, flipHoldSince = null;
     let pileHoverHideTimer = null, historyHoverHideTimer = null, roundSummaryHistoryOpen = false, openSummaryPlayerCards = new Set();
 
+    function loadSavedTournament(players = []) {
+      try {
+        const raw = localStorage.getItem(TOURNAMENT_STORAGE_KEY);
+        if (!raw) return createEmptyTournament(players);
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return createEmptyTournament(players);
+        return mergeTournamentStates(createEmptyTournament(players), parsed, players);
+      } catch (_) {
+        return createEmptyTournament(players);
+      }
+    }
+
+    function saveTournamentToStorage(tournament) {
+      try {
+        if (!tournament || typeof tournament !== 'object') return;
+        localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify({
+          gamesPlayed: Number(tournament.gamesPlayed) || 0,
+          standings: tournament.standings || {},
+          lastGameKey: tournament.lastGameKey || null
+        }));
+      } catch (_) {}
+    }
+
     function createEmptyTournament(players = []) {
       const stand = {};
       (players || []).forEach((p) => {
@@ -891,9 +915,9 @@
     }
 
     function ensureTournamentState(state) {
-      if (!state) return createEmptyTournament([]);
+      if (!state) return loadSavedTournament([]);
       if (!state.tournament || typeof state.tournament !== 'object') {
-        state.tournament = createEmptyTournament(state.players || []);
+        state.tournament = loadSavedTournament(state.players || []);
       }
       if (!state.tournament.standings || typeof state.tournament.standings !== 'object') {
         state.tournament.standings = {};
@@ -958,6 +982,7 @@
         if (winnerIds.has(b.id)) entry.gamesWon = (Number(entry.gamesWon) || 0) + 1;
         t.standings[b.id] = entry;
       });
+      saveTournamentToStorage(t);
     }
 
     function getSortedTournamentEntries(state) {
@@ -1168,12 +1193,9 @@
       });
       let startIndex = Math.floor(Math.random() * players.length);
       if (roundNum > 1 && starterPlayerId) { const winnerIdx = players.findIndex(p => p.id === starterPlayerId); if (winnerIdx !== -1) startIndex = winnerIdx; }
-      const tournament = existingTournament ? structuredClone(existingTournament) : createEmptyTournament(players);
-      if (!tournament.standings || typeof tournament.standings !== 'object') tournament.standings = {};
-      players.forEach((p) => {
-        if (!tournament.standings[p.id]) tournament.standings[p.id] = { id: p.id, name: p.name, gamesPlayed: 0, gamesWon: 0 };
-        else tournament.standings[p.id].name = p.name;
-      });
+      const savedTourney = loadSavedTournament(players);
+      const tournament = mergeTournamentStates(savedTourney, existingTournament || createEmptyTournament(players), players);
+      saveTournamentToStorage(tournament);
       const activeTarget = getActiveTargetScore({ targetScore });
       return {
         status: 'playing', round: roundNum, maxPlayers, targetScore: activeTarget, decks: numDecks, players, turnIndex: startIndex, flipHold: null, pile: [], lastPlayedRank: null, sameCardCount: 0,
@@ -1186,7 +1208,8 @@
       if (!nextData) return nextData;
       const merged = structuredClone(nextData);
       merged.targetScore = getActiveTargetScore(merged);
-      merged.tournament = mergeTournamentStates(prevState?.tournament, nextData.tournament, merged.players || []);
+      const savedTourney = loadSavedTournament(merged.players || []);
+      merged.tournament = mergeTournamentStates(mergeTournamentStates(prevState?.tournament, savedTourney, merged.players || []), nextData.tournament, merged.players || []);
       if (merged.status === 'gameover' && merged.roundSummary) {
         const targetScore = getActiveTargetScore(merged);
         merged.roundSummary.targetScore = targetScore;
@@ -1198,6 +1221,7 @@
           recordCompletedGameInTournament(merged, merged.roundSummary.breakdown, merged.roundSummary.gameKey);
         }
       }
+      saveTournamentToStorage(merged.tournament);
       return merged;
     }
 
@@ -1507,12 +1531,13 @@
           const gKey = sum.gameKey || `g${Number(gameState.tournament?.gamesPlayed) || 1}-r${gameState.round}`;
           if (lastRecordedTournamentGameKey !== gKey) {
             lastRecordedTournamentGameKey = gKey;
+            recordCompletedGameInTournament(gameState, sum.breakdown || [], gKey);
             updateTournamentUI();
           }
           document.getElementById('round-summary-badge').textContent = 'Game Over';
-          const winnerScore = sum.breakdown?.find(b => b.id === sum.winnerId)?.totalPts;
-          const scoreNote = typeof winnerScore === 'number' ? `reaching ${winnerScore} pts` : `hitting ${summaryTarget} pts`;
-          document.getElementById('round-summary-subtitle').textContent = `${sum.winnerName} went out, ${scoreNote} (target: ${summaryTarget} pts). Lowest total wins!`;
+          const overPlayers = (sum.breakdown || []).filter(b => (Number(b.totalPts) || 0) >= summaryTarget);
+          const overText = overPlayers.length ? overPlayers.map(b => `${b.name} (${b.totalPts} pts)`).join(', ') : `${sum.winnerName}`;
+          document.getElementById('round-summary-subtitle').textContent = `Target reached (${summaryTarget} pts) by ${overText}. Lowest total wins!`;
           nextBtn.textContent = isHost ? 'Start New Game' : 'Waiting for Host...';
           const champion = sum.champion || (sum.breakdown?.[0]?.name ?? 'Winner');
           document.getElementById('round-summary-title').textContent = champion === me.name ? 'Game Over — You Win!' : `Game Over — ${champion} Wins!`;
@@ -1525,11 +1550,12 @@
         const scoresEl = document.getElementById('round-summary-scores'); scoresEl.replaceChildren();
         (sum.breakdown || []).forEach((b, i) => {
           const isWinner = b.isWinner ?? (b.id === sum.winnerId), playerObj = gameState.players.find(p => p.id === b.id), isOpen = openSummaryPlayerCards.has(b.id);
-          const card = document.createElement('div'); card.className = 'px-3 py-2 rounded-xl bg-emerald-900/70 border border-emerald-700/50 text-sm';
+          const hitLimit = (Number(b.totalPts) || 0) >= summaryTarget;
+          const card = document.createElement('div'); card.className = `px-3 py-2 rounded-xl border text-sm ${hitLimit ? 'bg-rose-950/65 border-rose-500/60' : 'bg-emerald-900/70 border-emerald-700/50'}`;
           const topRow = document.createElement('div'); topRow.className = 'flex items-center justify-between gap-2';
-          topRow.innerHTML = `<div class="min-w-0"><span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-xs text-emerald-300">${isWinner ? 'Went out (0 pts)' : `${b.roundPts} pts remaining`}</span></div>`;
+          topRow.innerHTML = `<div class="min-w-0"><span class="font-semibold">${i + 1}. ${b.name}</span><span class="block text-xs text-emerald-300">${isWinner ? 'Went out (0 pts)' : `${b.roundPts} pts remaining`}${hitLimit ? ' • Reached target' : ''}</span></div>`;
           const rightGroup = document.createElement('div'); rightGroup.className = 'flex items-center gap-2 shrink-0';
-          rightGroup.insertAdjacentHTML('beforeend', `<strong class="text-amber-300">${b.totalPts} pts</strong>`);
+          rightGroup.insertAdjacentHTML('beforeend', `<strong class="${hitLimit ? 'text-rose-300' : 'text-amber-300'}">${b.totalPts} pts</strong>`);
           const toggleBtn = document.createElement('button'); toggleBtn.type = 'button'; toggleBtn.className = 'px-2.5 py-1.5 min-h-[32px] rounded-lg bg-emerald-950/90 hover:bg-emerald-800 border border-emerald-600/60 text-xs font-bold text-amber-300 transition';
           toggleBtn.textContent = isOpen ? 'Hide Cards' : 'Cards Left';
           toggleBtn.addEventListener('click', () => { openSummaryPlayerCards.has(b.id) ? openSummaryPlayerCards.delete(b.id) : openSummaryPlayerCards.add(b.id); renderAll(); });
@@ -1605,7 +1631,8 @@
       const targetScore = getLobbyTargetScore();
       mode = 'solo'; myId = 'local-player'; roomCode = null;
       const players = [{ id: myId, name, score: 0, isBot: false }, ...['Aria', 'Devon', 'Milo', 'Sora'].slice(0, botCount).map((n, i) => ({ id: `bot-${i}`, name: `Bot ${n}`, score: 0, isBot: true }))];
-      gameState = dealNewRound(players, 1, players.length, null, createEmptyTournament(players), targetScore);
+      const tournament = loadSavedTournament(players);
+      gameState = dealNewRound(players, 1, players.length, null, tournament, targetScore);
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
       renderAll(); armBotWatchdog(); scheduleBotIfNeeded();
     });
@@ -1619,7 +1646,8 @@
         const maxPlayers = parseInt(document.getElementById('max-players-select').value, 10), code = generateRoomCode();
         const targetScore = getLobbyTargetScore();
         const players = [{ id: user.uid, name, score: 0, isBot: false, hand: [], stacks: [] }];
-        const state = { status: 'waiting', round: 1, maxPlayers, targetScore, players, pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: 0, lastPlayEvent: null, tournament: createEmptyTournament(players) };
+        const tournament = loadSavedTournament(players);
+        const state = { status: 'waiting', round: 1, maxPlayers, targetScore, players, pile: [], turnIndex: 0, flipHold: null, lastPlayedRank: null, sameCardCount: 0, lastAction: null, previousPlayAction: null, secondPreviousPlayAction: null, playHistory: [], playSeq: 0, lastPlayEvent: null, tournament };
         await fsMod.setDoc(fsMod.doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code), state);
         mode = 'online'; myId = user.uid; roomCode = code; lastObservedPlaySeq = 0; lastRecordedTournamentGameKey = null;
         if (roomUnsub) roomUnsub();
@@ -1689,7 +1717,8 @@
       }
       clearBotTimer(); isExecutingTurn = false; botRetryKey = null; botRetryCount = 0; flipHoldSince = null; lastSummaryStatus = null; roundSummaryHistoryOpen = false; openSummaryPlayerCards.clear();
       selectedCards = []; lockedSelection = null; activeSelectionRank = null; clearStackError();
-      const isReset = gameState.status === 'gameover' || Boolean(gameState.roundSummary?.gameEnded);
+      const targetScore = getActiveTargetScore(gameState);
+      const isReset = gameState.status === 'gameover' || Boolean(gameState.roundSummary?.gameEnded) || gameState.players.some(p => (Number(p.score) || 0) >= targetScore);
       const tournament = ensureTournamentState(gameState);
       await commitGameState(dealNewRound(
         gameState.players.map(p => ({ ...p, score: isReset ? 0 : (Number(p.score) || 0) })),
@@ -1697,7 +1726,7 @@
         gameState.maxPlayers,
         isReset ? null : (gameState.roundSummary?.winnerId || null),
         tournament,
-        getActiveTargetScore(gameState)
+        targetScore
       ));
       if (mode === 'solo') armBotWatchdog(); scheduleBotIfNeeded();
     });
@@ -1708,9 +1737,10 @@
       hidePilePopover(); hidePlayHistoryPopover(); setNameError(false);
       document.getElementById('game-screen').classList.add('hidden'); document.getElementById('waiting-screen').classList.add('hidden'); document.getElementById('game-topbar').classList.add('hidden'); document.getElementById('round-summary-modal').classList.add('hidden'); document.getElementById('lobby-screen').classList.remove('hidden');
       document.querySelector('main').scrollTop = 0;
+      updateTournamentUI();
     };
     ['leave-btn', 'cancel-waiting-btn', 'summary-leave-btn'].forEach(id => document.getElementById(id).addEventListener('click', leaveLobby));
-    document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; updateTournamentUI(); document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => `<div class="flex justify-between px-4 py-2.5 rounded-xl bg-emerald-900/70 text-sm sm:text-base"><span>${i + 1}. ${p.name}</span><strong class="text-amber-300">${p.score || 0} pts</strong></div>`).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
+    document.getElementById('scoreboard-btn').addEventListener('click', () => { if (!gameState) return; updateTournamentUI(); const targetScore = getActiveTargetScore(gameState); document.getElementById('scoreboard-list').innerHTML = [...gameState.players].sort((a, b) => (a.score || 0) - (b.score || 0)).map((p, i) => { const hit = (Number(p.score) || 0) >= targetScore; return `<div class="flex justify-between px-4 py-2.5 rounded-xl border text-sm sm:text-base ${hit ? 'bg-rose-950/65 border-rose-500/60' : 'bg-emerald-900/70 border-emerald-700/40'}"><span>${i + 1}. ${p.name}${hit ? ' <span class="text-xs text-rose-300">(Target)</span>' : ''}</span><strong class="${hit ? 'text-rose-300' : 'text-amber-300'}">${p.score || 0} pts</strong></div>`; }).join(''); document.getElementById('scoreboard-modal').classList.remove('hidden'); });
     document.getElementById('close-scoreboard-btn').addEventListener('click', () => document.getElementById('scoreboard-modal').classList.add('hidden'));
     document.getElementById('tournament-btn').addEventListener('click', () => { if (!gameState) return; updateTournamentUI(); document.getElementById('tournament-modal').classList.remove('hidden'); });
     document.getElementById('close-tournament-btn').addEventListener('click', () => document.getElementById('tournament-modal').classList.add('hidden'));
@@ -1718,6 +1748,7 @@
       if (!gameState) return;
       const nextState = structuredClone(gameState);
       nextState.tournament = createEmptyTournament(nextState.players);
+      saveTournamentToStorage(nextState.tournament);
       lastRecordedTournamentGameKey = null;
       await commitGameState(nextState);
       showToast('Tournament standings reset.', 'amber');
@@ -1727,6 +1758,7 @@
     const copyCode = () => { if (!roomCode) return; navigator.clipboard?.writeText(roomCode).catch(() => {}); showToast(`Copied ${roomCode}`, 'amber'); };
     document.getElementById('copy-room-btn').addEventListener('click', copyCode);
     document.getElementById('waiting-copy-btn').addEventListener('click', copyCode);
+    updateTournamentUI();
   </script>
 </body>
 </html>
